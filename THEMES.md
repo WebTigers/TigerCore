@@ -7,14 +7,14 @@ theme. For the platform *why* read [ARCHITECTURE.md](ARCHITECTURE.md) (esp. §9 
 cascade, §6 modules); for the CMS surface read [FEATURES.md](FEATURES.md); for the `/api` contract
 read [WEBSERVICES.md](WEBSERVICES.md).
 
-> **Status: design-of-record (proposed, not built).** This records the decisions and their
-> rationale so we don't relitigate them or drift when the code lands. Where it says "a theme
-> does X," that's the target behavior. Current reality: Tiger has **theme-as-a-path** + skins
-> (built) and a CMS `page` store with a GrapesJS builder (built). **Prototyped** (on the Porto POC —
-> a licensed vendor theme, off-repo): **theme-as-a-module** (a `theme-<name>` module resolves as the
-> active theme), **file-based theme pages** (`content/` + the ThemeContent plugin cascade, §8a), and
-> **file-based builder components** (`components/` + `Tiger_Theme`, §8a). Still roadmap: the semantic
-> block contract (§3), provenance columns (§4), and marketplace import.
+> **Status: mostly built — design-of-record for the rest.** Built and in production: **theme-as-a-module**
+> (a `theme-<name>` module installed and activated through the Module Manager), **several active themes
+> with one default** (§5b), the admin-only **preview cookie**, **file-based theme pages** (`content/` + the
+> ThemeContent cascade, locale-aware, §8a), **named layouts + per-page slots** (§8b), **file-based builder
+> components** (§8a), **forking** a theme page/layout/partial into an editable CMS row, and a **theme page as
+> the home page** (any installed theme). Partly built: **per-page themes** (§5b-i says exactly what renders
+> where). Still roadmap: the semantic block contract (§3), full provenance columns (§4), and marketplace
+> import. Where a section says "a theme does X" and isn't listed as built here, treat it as the target.
 
 ---
 
@@ -208,29 +208,62 @@ Each is a button that runs a service; the user touches no config table, no files
      activate for module assets — themes reuse it), then clears the theme-path + docs caches.
 
    That's the whole payoff of *theme-as-a-path*: **activation is a config row + a symlink — no build,
-   no deploy, instant.** Activating B **deactivates** A for that scope (see §5b).
+   no deploy, instant.** Activating B does **not** deactivate A: several themes can be active at once
+   (core 1.16.0). Activation always publishes the theme's assets; it writes `tiger.theme` only when the
+   admin ticks **"Make <name> the default site theme"** in the Module Manager confirm
+   (`Tiger_Theme::activate($slug, $makeDefault)`), so activating a theme never hijacks the site (§5b).
 
    > Activation also runs a **capability scan** shared with every module: if the theme ships a
    > `migrations/` folder, its schema is applied on activate (idempotent). The *folder* triggers it,
    > **not** the `type` — a theme that owns tables migrates like any module, and `type` stays a mere
    > search label (see the module-taxonomy note in the registry). Capabilities are detected, not declared.
-4. **Deactivate** — remove the scope's `tiger.theme` row → the base theme (puma) resolves again. The
-   installed files + symlink stay (inert), so re-activating is instant.
+4. **Deactivate** — clears the module's active flag; if this theme was the default, `tiger.theme` is
+   cleared too and the base theme (puma) resolves again (deactivating a non-default theme leaves the
+   default alone). The installed files + symlink stay (inert), so re-activating is instant.
 5. **Import starter content** — optional, explicit, idempotent; the only step that writes CMS rows
    (§4). Never happens on install.
 
 Keeping these distinct is what makes it safe: install ten themes to browse, **preview** any of them
-just for yourself, activate one, and never import a page you didn't ask for.
+just for yourself, activate one or several, and never import a page you didn't ask for.
 
-### 5b. One active theme per scope — but per-org across tenants
+### 5b. Several active themes, one default — and per-org across tenants
 
-"Active" has three axes; only one of them is single-valued:
+*(Built, core 1.16.0. This section previously said "one active theme per scope, activating B deactivates
+A" — that was the original design and is no longer true.)*
 
-| Axis | Multiple active? |
+"Active" and "default" are separate:
+
+- **Active** = the module flag every module has. Any number of themes can be active at once; an active
+  theme's assets are published and its layouts and pages are available.
+- **Default** = the `tiger.theme` config row: the ONE theme whose chrome wraps the public site. It moves
+  only when an admin asks (the "make default" checkbox), never as a side effect of activating another.
+
+| Axis | Multiple? |
 |---|---|
-| **Per scope** (one site, or one org) | **No — one at a time**, like WP. Activating B deactivates A. |
-| **Across tenants** (multi-tenant install) | **Yes** — the active theme is a per-**org** config row, so org A runs Porto while org B runs another theme. Tiger's tenant-branding axis, for free. |
-| **Admin vs public** | The **back office is always the platform base theme**; the active theme is the **public-facing** one (§5c). |
+| **Active themes** (one site) | **Yes** — any number. |
+| **Default theme** (one site, or one org) | **No — one**. It is what the public site renders in. |
+| **Across tenants** (multi-tenant install) | **Yes** — the default is a per-**org** config row, so org A runs Porto while org B runs another theme. Tiger's tenant-branding axis, for free. |
+| **Admin vs public** | The **back office is always the platform base theme**; the default theme is the **public-facing** one (§5c). |
+
+#### 5b-i. Per-page themes — what renders where today
+
+A page can use a theme other than the default, with one limit:
+
+| Page | Renders in |
+|---|---|
+| **The home page** set to a theme page (`tiger.site.home_page = @theme:<key>[:<slug>]`, picked in CMS › Settings) | **That theme, completely** — `IndexController` forwards with `theme_content_theme`, and `PageController::themeContentAction` points `Tiger_ThemeDir` + `themeAssets` at that theme for the request, so its layout, assets and skins all resolve. Works for any installed theme, default or not. |
+| **A CMS page customized (forked) from a theme** (`meta.source='theme'`, `meta.source_key=<key>`) | If `<key>` is the default theme: **that theme's own layout** (`meta.layout`, else `layout`). Otherwise: the **default theme's shell** with the source theme's stylesheets, baked into `meta.head_html` at fork time, so the page keeps its own styling. |
+| **A theme's file page** (`content/<slug>.phtml`) at its own URL | The **default** theme only — the ThemeContent resolver serves the default theme's `content/`. |
+| **Any CMS page's content layout** (`layout_key`) | The page's chosen content-region layout (full width / sidebar / columns), rendered inside the shell. |
+
+**Not built yet:** an ordinary page (not the home page) rendering inside a **non-default** theme's own
+header and footer. The mechanism already exists — `themeContentAction`'s `theme_content_theme` request
+override — and is only wired for the home page. Extending it to a forked page (switch the layout path
+to `Tiger_Theme::dirForKey($meta['source_key'])` when that theme is active, not just when it is the
+default) would make "each page picks its theme" complete.
+
+Forking is from the **default** theme only (`Cms_Service_Page::forkTheme` refuses another theme's
+template: `cms.page.theme_inactive`). To fork pages from theme B, make B the default, fork, then switch back.
 
 ### 5c. Context-aware resolution — a public theme never touches the admin
 
