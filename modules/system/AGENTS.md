@@ -21,14 +21,16 @@ module-specific layer; match the surrounding style.
 (core dispatch, the module manager itself, user admin). Anything that would brick the platform if
 turned off belongs in that list. `system` is always-on by design.
 
-## Where things live (no models, no routes)
+## Where things live (no models; one route)
 
 - `controllers/` — `ModulesController` (`/system/modules`), `UpdatesController` (`/system/updates`),
   `SettingsController` (`/system/settings`), `AclController` (`/system/acl`). All admin, all thin.
 - `services/` — `Modules`, `Settings`, `Nav`, `Dashboard`, `Acl`.
 - `forms/Settings.php`. **No `models/`** — it drives `Tiger_Model_Module` / `Config` / `Option` /
   `UpdateHistory` + the static `Tiger_Module_*`, `Tiger_Update_*`, `Tiger_Dashboard`, `Tiger_Acl_Acl`
-  helpers. No `routes.ini` — canonical `system/<controller>/<action>` paths.
+  helpers. Canonical `system/<controller>/<action>` paths; the one `routes.ini` entry mounts the route
+  manager at `/admin/routes` too.
+- `RoutesController` (`/admin/routes`, TIGER-569) + `Routes` service + `Route*` forms — the route manager.
 
 ## The `/api` surface
 
@@ -43,6 +45,16 @@ turned off belongs in that list. `system` is always-on by design.
   the **lazy `Tiger_Model_Option`** tier (scope=user), not config.
 - **`System_Service_Acl`** (superadmin) — `simulate` (`Tiger_Acl_Acl::explain(role,resource,priv)`),
   `catalog` (roles + resources for the pickers). Read-only.
+- **`System_Service_Routes`** (TIGER-569) — the route manager over `Tiger_Routing_Table`. admin+: `datatable`
+  (every live route + aliases + the CMS fallback, with source and match order), `test` (which route answers a
+  path), `add` / `remove` (a CUSTOM route = a pretty alias in `tiger.routing.override.<name>.*`; it only claims
+  a URL no real controller handles). superadmin+: `override` / `revert` a SHIPPED route — a router route via
+  `tiger.routing.route.<name>.{route,target,enabled}` (applied at routeStartup, same name + match position) or a
+  module's alias. Global config scope only. Fields equal to the shipped value are CLEARED, never pinned.
+  Locked forever: `default`, `tiger_*`, and any path under /api, /auth, /admin, /login, /logout. New patterns
+  can't start with `:var`/`*`; targets must be a real controller action. `preview=1` returns conflicts and
+  writes nothing. Every write → `Tiger_Log` (`routing.*`). **Recovery:** `tiger.routing.db = 0` in local.ini
+  (file tier only) ignores every DB route + alias and refuses writes.
 
 ## Conventions + gotchas (this module)
 
@@ -68,6 +80,7 @@ turned off belongs in that list. `system` is always-on by design.
 ## ACL
 
 superadmin: Modules, Updates, Acl (controllers + services). admin: Settings, Dashboard, Nav.
+Routes: per privilege — admin `datatable`/`test`/`add`/`remove`, superadmin `override`/`revert`.
 
 ## Do / Don't
 

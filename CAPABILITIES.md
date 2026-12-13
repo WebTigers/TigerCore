@@ -5,7 +5,7 @@
 > before assuming something isn't built. `@api` = stable to build on; `@internal` = may change.
 > Grouped by **capability** (across layers), not by directory.
 
-**263 classes** across **33 capabilities** · **27 modules**. Full prose: [FEATURES.md](FEATURES.md) (what) · [ARCHITECTURE.md](ARCHITECTURE.md) (why). Not-yet-built: [BACKLOG.md](BACKLOG.md).
+**264 classes** across **33 capabilities** · **27 modules**. Full prose: [FEATURES.md](FEATURES.md) (what) · [ARCHITECTURE.md](ARCHITECTURE.md) (why). Not-yet-built: [BACKLOG.md](BACKLOG.md).
 
 ## Capabilities (`library/Tiger`)
 
@@ -305,6 +305,7 @@
 - **Tiger_Controller_Plugin_ThemeContent** `@api` — serve a theme's BUNDLED STATIC pages.  ·  `library/Tiger/Controller/Plugin/ThemeContent.php`
 - **Tiger_Routing_ModuleRoutes** `@api` — ingests every ACTIVE module's `configs/routes.ini` into the router.  ·  `library/Tiger/Routing/ModuleRoutes.php`
 - **Tiger_Routing_Overrides** `@api` — the pretty-route registry (module hook + admin override tier).  ·  `library/Tiger/Routing/Overrides.php`
+- **Tiger_Routing_Table** `@api` — every route the install answers to, and the admin's overrides of them (TIGER-569).  ·  `library/Tiger/Routing/Table.php`
 
 ### Data layer (base)
 
@@ -398,6 +399,6 @@
 - **SEO** (`seo`, app)  ·  services: Head, Pages, Schema, Social  ·  `modules/seo`
 - **Signup** (`signup`, plugin)  ·  services: Signup  ·  `modules/signup`
 - **SMS** (`sms`, app)  ·  services: Settings  ·  `modules/sms`
-- **System** (`system`, plugin)  ·  services: Acl, Dashboard, Logs, Modules, Nav, Settings, Sites, Themecontent, Updates  ·  `modules/system`
+- **System** (`system`, plugin)  ·  services: Acl, Dashboard, Logs, Modules, Nav, Routes, Settings, Sites, Themecontent, Updates  ·  `modules/system`
 - **Translations** (`translations`, app)  ·  services: Translation  ·  `modules/translations`
 
