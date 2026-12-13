@@ -36,6 +36,11 @@ $this->i18n([
     'srcCustom'     => 'system.routes.source.custom',
     'kindAlias'     => 'system.routes.js.alias',
     'kindFallback'  => 'system.routes.js.fallback',
+    'kindAction'    => 'system.routes.js.action',
+    'kindPage'      => 'system.routes.js.page',
+    'srcAction'     => 'system.routes.source.action',
+    'srcContent'    => 'system.routes.source.content',
+    'toggleLabel'   => 'system.routes.js.toggle_label',
 ]);
 ?>
 <div class="d-flex align-items-center justify-content-between mb-4">
@@ -50,7 +55,9 @@ $this->i18n([
 <?php if (!empty($this->dbOff)): ?>
 <div class="alert alert-warning"><i class="fa-solid fa-power-off me-2"></i><?= $this->t('system.routes.db_off') ?></div>
 <?php elseif (!empty($this->canOverride)): ?>
-<div class="alert alert-danger"><i class="fa-solid fa-triangle-exclamation me-2"></i><?= $this->t('system.routes.warning') ?></div>
+<div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation me-2"></i><?= $this->t('system.routes.warning') ?></div>
+<?php elseif (!empty($this->canAdd)): ?>
+<div class="alert alert-info"><i class="fa-solid fa-circle-info me-2"></i><?= $this->t('system.routes.warning_admin') ?></div>
 <?php endif; ?>
 
 <form id="system-routes-form" novalidate>
@@ -110,7 +117,7 @@ $this->i18n([
             <label class="form-label small mb-0" for="system-routes-source"><?= $this->t('system.routes.filter_source') ?></label>
             <select id="system-routes-source" class="form-select form-select-sm w-auto">
                 <option value=""><?= $this->t('system.routes.source.all') ?></option>
-                <?php foreach (['kernel', 'core', 'app', 'module', 'code', 'custom'] as $s): ?>
+                <?php foreach (['kernel', 'core', 'app', 'module', 'code', 'custom', 'action', 'content'] as $s): ?>
                 <option value="<?= $s ?>"><?= $this->t('system.routes.source.' . $s) ?></option>
                 <?php endforeach; ?>
             </select>

@@ -156,6 +156,52 @@ final class TableTest extends UnitTestCase
     }
 
     #[Test]
+    public function every_controller_page_the_default_route_reaches_is_listed(): void
+    {
+        $byPath = [];
+        foreach (Tiger_Routing_Table::actions() as $a) { $byPath[$a['pattern']] = $a['target']; }
+
+        $this->assertSame('system/routes/index', $byPath['system/routes'] ?? null, 'index action collapses');
+        $this->assertSame('system/sites/index', $byPath['system/sites'] ?? null);
+        $this->assertSame('default/auth/login', $byPath['auth/login'] ?? null, 'the default namespace has no module segment');
+        $this->assertArrayNotHasKey('error/error', $byPath, 'the error handler is not a page');
+
+        $rows = [];
+        foreach (Tiger_Routing_Table::rows($this->router(), $this->config([])) as $r) { $rows[$r['kind'] . ':' . $r['pattern']] = $r; }
+        $this->assertSame('action', $rows['action:system/routes']['source']);
+        $this->assertTrue($rows['action:auth/login']['locked'], 'a controller page under a reserved head is locked');
+    }
+
+    #[Test]
+    public function the_sitemap_registrys_content_pages_are_listed_once(): void
+    {
+        \Tiger_Sitemap::register('t569', fn() => [['loc' => '/about'], ['loc' => '/about'], ['loc' => '/'], ['loc' => 'system/sites']]);
+        try {
+            $rows = array_values(array_filter(Tiger_Routing_Table::rows($this->router(), $this->config([])), fn($r) => $r['kind'] === 'page'));
+            $paths = array_column($rows, 'pattern');
+            $this->assertContains('about', $paths);
+            $this->assertSame(1, count(array_keys($paths, 'about')), 'listed once');
+            $this->assertNotContains('', $paths, 'the home page is not a route row');
+            $this->assertNotContains('system/sites', $paths, 'a URL a controller page already lists is not repeated');
+            $this->assertSame('t569', $rows[array_search('about', $paths)]['module']);
+        } finally {
+            $p = new \ReflectionProperty(\Tiger_Sitemap::class, '_providers');
+            $all = $p->getValue(); unset($all['t569']); $p->setValue(null, $all);
+        }
+    }
+
+    #[Test]
+    public function only_named_unlocked_routes_get_a_switch_and_an_added_one_is_the_admins(): void
+    {
+        $this->assertSame('custom',  Tiger_Routing_Table::switchTier(['kind' => 'alias', 'source' => 'custom', 'locked' => false]));
+        $this->assertSame('shipped', Tiger_Routing_Table::switchTier(['kind' => 'alias', 'source' => 'module', 'locked' => false]));
+        $this->assertSame('shipped', Tiger_Routing_Table::switchTier(['kind' => 'route', 'source' => 'module', 'locked' => false]));
+        $this->assertNull(Tiger_Routing_Table::switchTier(['kind' => 'route', 'source' => 'kernel', 'locked' => true]));
+        $this->assertNull(Tiger_Routing_Table::switchTier(['kind' => 'action', 'source' => 'action', 'locked' => false]));
+        $this->assertNull(Tiger_Routing_Table::switchTier(['kind' => 'page', 'source' => 'content', 'locked' => false]));
+    }
+
+    #[Test]
     public function a_modules_catch_all_route_can_be_switched_off(): void
     {
         $r = $this->router();

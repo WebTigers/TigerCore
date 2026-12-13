@@ -247,6 +247,48 @@ final class RoutesServiceTest extends IntegrationTestCase
     }
 
     #[Test]
+    public function an_admin_switches_an_added_route_but_not_a_shipped_one(): void
+    {
+        $this->loginAs('admin');
+        $rows = $this->rows();
+        $this->assertTrue($rows['alias:deals']['can_toggle']);
+        $this->assertFalse($rows['route:shop__store']['can_toggle'], 'a shipped route is a superadmin override');
+        $this->assertFalse($rows['alias:docs']['can_toggle']);
+
+        $this->ok($this->call('toggle', ['kind' => 'alias', 'name' => 'deals', 'enabled' => '0']));
+        $this->assertSame('0', $this->cfg('tiger.routing.override.deals.enabled'));
+        $this->refused($this->call('toggle', ['kind' => 'route', 'name' => 'shop__store', 'enabled' => '0']), 'not_allowed');
+        $this->assertNull($this->cfg('tiger.routing.route.shop__store.enabled'));
+    }
+
+    #[Test]
+    public function a_superadmin_switches_a_shipped_route_off_and_back_on_without_pinning_it(): void
+    {
+        $this->loginAs('superadmin');
+        $this->assertTrue($this->rows()['route:shop__store']['can_toggle']);
+
+        $this->ok($this->call('toggle', ['kind' => 'route', 'name' => 'shop__store', 'enabled' => '0']));
+        $this->assertSame('0', $this->cfg('tiger.routing.route.shop__store.enabled'));
+        $this->ok($this->call('toggle', ['kind' => 'route', 'name' => 'shop__store', 'enabled' => '1']));
+        $this->assertNull($this->cfg('tiger.routing.route.shop__store.enabled'), 'back on = the override is gone');
+
+        $this->ok($this->call('toggle', ['kind' => 'alias', 'name' => 'docs', 'enabled' => '0']));
+        $this->assertSame('0', $this->cfg('tiger.routing.override.docs.enabled'));
+        $this->ok($this->call('toggle', ['kind' => 'alias', 'name' => 'docs', 'enabled' => '1']));
+        $this->assertNull($this->cfg('tiger.routing.override.docs.enabled'));
+    }
+
+    #[Test]
+    public function a_locked_route_has_no_switch(): void
+    {
+        $this->loginAs('developer');
+        $this->assertFalse($this->rows()['route:tiger_api_root']['can_toggle']);
+        $this->refused($this->call('toggle', ['kind' => 'route', 'name' => 'tiger_api_root', 'enabled' => '0']), 'not_toggleable');
+        $this->refused($this->call('toggle', ['kind' => 'route', 'name' => 'system__admin_routes', 'enabled' => '0']), 'not_toggleable');
+        $this->assertNull($this->cfg('tiger.routing.route.tiger_api_root.enabled'));
+    }
+
+    #[Test]
     public function with_the_off_switch_nothing_is_written(): void
     {
         Tiger_Model_Config::setIniBase(['tiger' => ['routing' => ['db' => '0']]]);

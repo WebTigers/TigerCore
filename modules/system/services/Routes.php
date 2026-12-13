@@ -12,6 +12,12 @@
  *   override a shipped route (router route or alias)  tiger.routing.route.<name>.* /    superadmin+
  *                                                     tiger.routing.override.<name>.*
  *   revert   an override, back to what shipped        (the override keys, forgotten)    superadmin+
+ *   toggle   switch one route on/off                  …enabled                          admin+ for a custom
+ *                                                                                        route, superadmin+
+ *                                                                                        for a shipped one
+ *
+ * The list also shows the URLs no route names — every controller page the default route reaches and every
+ * public content page the sitemap registry knows — read-only, so "what does this site answer to?" has one answer.
  *
  * A custom route only claims a URL no real controller handles, which is why adding one is an admin's call while
  * changing a shipped route is a superadmin's. Locked routes (the kernel's, and anything under /api, /auth,
@@ -73,10 +79,13 @@ class System_Service_Routes extends Tiger_Service_Service
         $canOverride = $this->_isAllowed('override');
         $canRevert   = $this->_isAllowed('revert');
         $canRemove   = $this->_isAllowed('remove');
+        $canToggle   = $this->_isAllowed('toggle');
         $out = [];
         foreach (array_slice($rows, $dt['start'], $dt['length']) as $r) {
             $custom = $r['kind'] === 'alias' && $r['source'] === 'custom';
-            $r['can_override'] = $canOverride && !$r['locked'] && $r['kind'] !== 'fallback';
+            $tier   = Tiger_Routing_Table::switchTier($r);
+            $r['can_toggle']   = $canToggle && ($tier === 'custom' || ($tier === 'shipped' && $canOverride));
+            $r['can_override'] = $canOverride && !$r['locked'] && in_array($r['kind'], ['route', 'alias'], true);
             $r['can_revert']   = $canRevert && $r['overridden'] && !$custom;
             $r['can_remove']   = $canRemove && $custom;
             $out[] = $r;
@@ -223,6 +232,51 @@ class System_Service_Routes extends Tiger_Service_Service
     }
 
     /**
+     * Switch one route on or off — the row switch in the list, and the first thing to reach for when a route
+     * breaks something. A route added here is the admin's own to switch (admin+); a route a module or config
+     * ships is an override of it (superadmin+). Locked routes, controller pages and content pages have no
+     * switch. Switching a shipped route back on clears the override rather than pinning "on".
+     *
+     * @param  array $params `kind` (route|alias) + `name` + `enabled` (1|0)
+     * @apiRequest System_Form_RouteToggle
+     * @return void
+     */
+    public function toggle(array $params): void
+    {
+        if (!$this->_isAllowed('toggle')) { $this->_error('core.api.error.not_allowed'); return; }
+        $form = new System_Form_RouteToggle();
+        if (!$form->isValid($params)) { $this->_formErrors($form); return; }
+        if (!Tiger_Routing_Table::dbEnabled()) { $this->_error('system.routes.error.db_off'); return; }
+        $v    = $form->getValues();
+        $name = (string) $v['name'];
+        $on   = (string) $v['enabled'] === '1';
+
+        $row = null;
+        foreach (Tiger_Routing_Table::rows($this->_router()) as $r) {
+            if ($r['kind'] === $v['kind'] && $r['name'] === $name) { $row = $r; break; }
+        }
+        if ($row === null) { $this->_error('system.routes.error.not_found'); return; }
+        $tier = Tiger_Routing_Table::switchTier($row);
+        if ($tier === null) { $this->_error('system.routes.error.not_toggleable'); return; }
+        if ($tier === 'shipped' && !$this->_isAllowed('override')) { $this->_error('core.api.error.not_allowed'); return; }
+
+        if ($v['kind'] === 'route') {
+            // A shipped router route is on unless an override says otherwise: off = store 0, on = forget it.
+            [$set, $clear] = $on ? [[], ['enabled']] : [['enabled' => '0'], []];
+            $prefix = 'tiger.routing.route.' . $name;
+        } else {
+            $declared = Tiger_Routing_Overrides::declared()[$name] ?? null;
+            $shipped  = $declared !== null ? ($declared['enabled'] ? '1' : '0') : null;
+            $want     = $on ? '1' : '0';
+            [$set, $clear] = ($shipped !== null && $want === $shipped) ? [[], ['enabled']] : [['enabled' => $want], []];
+            $prefix = 'tiger.routing.override.' . $name;
+        }
+        if (!$this->_write($prefix, $set, $clear)) { return; }
+        $this->_log($on ? 'switch_on' : 'switch_off', $v['kind'], $name, $set, $clear);
+        $this->_success(['name' => $name, 'enabled' => $on], $on ? 'system.routes.switched_on' : 'system.routes.switched_off');
+    }
+
+    /**
      * Revert an override: forget it, so the route is what its module or config shipped — superadmin+. A custom
      * route has nothing to revert to (remove it instead).
      *
@@ -348,6 +402,8 @@ class System_Service_Routes extends Tiger_Service_Service
         if ($r['kind'] === 'alias') {
             return 60000 - (int) $r['priority'];
         }
-        return 99999;
+        // Controller pages, then content pages (both reached after every named route and alias), then the
+        // CMS fallback. Ties keep rows() order, which is alphabetical within each group.
+        return ['action' => 80000, 'page' => 90000][$r['kind']] ?? 99999;
     }
 }

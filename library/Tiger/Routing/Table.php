@@ -391,12 +391,127 @@ class Tiger_Routing_Table
             ];
         }
 
+        // Every controller page the default `:module/:controller/:action` route reaches — no route names them,
+        // but they are most of the site's URLs (TIGER-569: "show all the routes within the app").
+        $seen = [];
+        foreach (self::actions() as $a) {
+            $seen['/' . $a['pattern']] = true;
+            $rows[] = [
+                'kind' => 'action', 'name' => $a['target'], 'pattern' => $a['pattern'], 'target' => $a['target'],
+                'type' => 'action', 'source' => 'action', 'module' => $a['module'], 'order' => null, 'priority' => null,
+                'enabled' => true, 'overridden' => false, 'original' => null,
+                'locked' => self::_lockedHead($a['pattern']), 'editable' => false,
+            ];
+        }
+
+        // Every public content page the site's modules publish (CMS pages, blog articles, theme pages, docs…),
+        // read from the sitemap registry they already register with. A URL already listed above is skipped.
+        foreach (self::contentPages() as $p) {
+            if (isset($seen[$p['loc']])) { continue; }
+            $seen[$p['loc']] = true;
+            $rows[] = [
+                'kind' => 'page', 'name' => $p['provider'] . ':' . ltrim($p['loc'], '/'), 'pattern' => ltrim($p['loc'], '/'),
+                'target' => $p['provider'], 'type' => 'page', 'source' => 'content', 'module' => $p['provider'],
+                'order' => null, 'priority' => null, 'enabled' => true, 'overridden' => false, 'original' => null,
+                'locked' => false, 'editable' => false,
+            ];
+        }
+
         $rows[] = [
             'kind' => 'fallback', 'name' => 'cms_pages', 'pattern' => '*', 'target' => 'cms',
             'type' => 'fallback', 'source' => 'kernel', 'module' => 'cms', 'order' => null, 'priority' => null,
             'enabled' => true, 'overridden' => false, 'original' => null, 'locked' => true, 'editable' => false,
         ];
         return $rows;
+    }
+
+    /**
+     * Every controller action the default route can reach: each active module's (and the default namespace's)
+     * `*Controller.php` files, read as text for their public `…Action()` methods — no class is loaded. The path
+     * is the shortest one that reaches it (`index` controller / action dropped), as the default route resolves.
+     *
+     * @return array<int,array{module:string,pattern:string,target:string}>
+     */
+    public static function actions()
+    {
+        $out = [];
+        try {
+            $dirs = (array) Zend_Controller_Front::getInstance()->getControllerDirectory();
+        } catch (Throwable $e) {
+            return [];
+        }
+        foreach ($dirs as $module => $dir) {
+            $module = (string) $module;
+            foreach (glob(rtrim((string) $dir, '/') . '/*Controller.php') ?: [] as $file) {
+                $controller = self::_dash(substr(basename($file), 0, -strlen('Controller.php')));
+                if ($controller === 'error') { continue; }   // the error handler, never a page
+                $src = (string) @file_get_contents($file);
+                if (!preg_match_all('/public\s+function\s+([a-zA-Z0-9]+)Action\s*\(/', $src, $m)) { continue; }
+                foreach (array_unique($m[1]) as $method) {
+                    $action = self::_dash($method);
+                    $segs = $module === 'default' ? [] : [$module];
+                    if ($controller !== 'index' || $action !== 'index') { $segs[] = $controller; }
+                    if ($action !== 'index') { $segs[] = $action; }
+                    $pattern = implode('/', $segs);
+                    if ($pattern === '') { continue; }   // `/` is the home page, shown by the content list
+                    $m2 = $module === 'default' ? 'default' : $module;
+                    $out[] = ['module' => $m2, 'pattern' => $pattern, 'target' => $m2 . '/' . $controller . '/' . $action];
+                }
+            }
+        }
+        usort($out, function ($a, $b) { return strcmp($a['pattern'], $b['pattern']); });
+        return $out;
+    }
+
+    /**
+     * The site's public content pages, from every provider in the core sitemap registry, each tagged with the
+     * provider that owns it. A provider that throws is skipped.
+     *
+     * @return array<int,array{loc:string,provider:string}>
+     */
+    public static function contentPages()
+    {
+        $ctx = [
+            'locale' => defined('LANG') ? LANG : 'en',
+            'orgId'  => class_exists('Tiger_Model_Org') && method_exists('Tiger_Model_Org', 'siteOrgId') ? (string) Tiger_Model_Org::siteOrgId() : '',
+        ];
+        $out = [];
+        foreach (Tiger_Sitemap::providers() as $key => $provider) {
+            try {
+                $set = $provider($ctx);
+            } catch (Throwable $e) {
+                continue;
+            }
+            foreach ((array) $set as $entry) {
+                $loc = isset($entry['loc']) ? '/' . ltrim((string) $entry['loc'], '/') : '';
+                if ($loc !== '/' && $loc !== '') {
+                    $out[] = ['loc' => $loc, 'provider' => (string) $key];
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * May this row be switched on/off from the screen, and by whom? `custom` (an admin's own added route),
+     * `shipped` (a module or config route — superadmin), or `null` (a controller page, a content page, the CMS
+     * fallback, or a locked route — no switch).
+     *
+     * @param  array $row a row from rows()
+     * @return string|null
+     */
+    public static function switchTier(array $row)
+    {
+        if (!empty($row['locked']) || !in_array($row['kind'], ['route', 'alias'], true)) {
+            return null;
+        }
+        return ($row['kind'] === 'alias' && $row['source'] === 'custom') ? 'custom' : 'shipped';
+    }
+
+    /** `FooBar` / `fooBar` → `foo-bar` (ZF1's URL form of a controller or action name). */
+    protected static function _dash($name)
+    {
+        return strtolower((string) preg_replace('/(?<=[a-z0-9])([A-Z])/', '-$1', (string) $name));
     }
 
     /**

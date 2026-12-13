@@ -9,7 +9,9 @@
     var $   = jQuery;
     var esc = tigerDataTable.esc;
     var fb  = document.getElementById('system-routes-feedback');
-    var SOURCE = { kernel: 'srcKernel', core: 'srcCore', app: 'srcApp', module: 'srcModule', code: 'srcCode', custom: 'srcCustom' };
+    var SOURCE = { kernel: 'srcKernel', core: 'srcCore', app: 'srcApp', module: 'srcModule', code: 'srcCode',
+                   custom: 'srcCustom', action: 'srcAction', content: 'srcContent' };
+    var KIND   = { alias: 'kindAlias', fallback: 'kindFallback', action: 'kindAction', page: 'kindPage' };
 
     function csrf() {
         var el = document.querySelector('#system-routes-form [name="_csrf"]');
@@ -39,12 +41,12 @@
         extraData: function () { return { source: sourceSel ? sourceSel.value : '' }; },
         order: [[4, 'asc']],
         pageLength: 50,
+        lengthMenu: [25, 50, 100, 500],
         language: { search: '', searchPlaceholder: Tiger.t('search') },
         columns: [
             { data: 'name', render: function (t, type, row) {
                 if (type !== 'display') { return t; }
-                var kind = row.kind === 'alias' ? ' <span class="badge text-bg-light">' + esc(Tiger.t('kindAlias')) + '</span>'
-                         : row.kind === 'fallback' ? ' <span class="badge text-bg-light">' + esc(Tiger.t('kindFallback')) + '</span>' : '';
+                var kind = KIND[row.kind] ? ' <span class="badge text-bg-light">' + esc(Tiger.t(KIND[row.kind])) + '</span>' : '';
                 return '<code>' + esc(t) + '</code>' + kind;
             } },
             { data: 'pattern', render: function (t, type, row) {
@@ -68,11 +70,21 @@
                 if (row.kind === 'alias') { return type === 'display' ? 'P ' + esc(String(row.priority)) : row.priority; }
                 return t === null ? '—' : t;
             } },
-            { data: null, orderable: false, searchable: false, render: function (t, type, row) {
+            { data: null, orderable: false, searchable: false, className: 'text-nowrap', render: function (t, type, row) {
                 if (type !== 'display') { return ''; }
-                var out = row.enabled
-                    ? '<span class="badge text-bg-success">' + esc(Tiger.t('on')) + '</span>'
-                    : '<span class="badge text-bg-secondary">' + esc(Tiger.t('off')) + '</span>';
+                var out;
+                if (row.can_toggle) {
+                    // The per-route switch — the first thing to reach for when a route breaks something.
+                    out = '<div class="form-check form-switch d-inline-block mb-0">' +
+                          '<input class="form-check-input" type="checkbox" role="switch" data-toggle-route' +
+                          ' data-kind="' + esc(row.kind) + '" data-name="' + esc(row.name) + '"' +
+                          (row.enabled ? ' checked' : '') +
+                          ' aria-label="' + esc(Tiger.t('toggleLabel', row.name)) + '"></div>';
+                } else {
+                    out = row.enabled
+                        ? '<span class="badge text-bg-success">' + esc(Tiger.t('on')) + '</span>'
+                        : '<span class="badge text-bg-secondary">' + esc(Tiger.t('off')) + '</span>';
+                }
                 if (row.overridden) { out += ' <span class="badge text-bg-warning">' + esc(Tiger.t('overridden')) + '</span>'; }
                 if (row.locked) { out += ' <span class="badge text-bg-light" title="' + esc(Tiger.t('locked')) + '"><i class="fa-solid fa-lock"></i></span>'; }
                 return out;
@@ -221,6 +233,24 @@
             previewThenSave(saveBtn, 'override', f, Tiger.t('confirmSave', current.name), editForm, function () { current = null; });
         });
     }
+
+    // The row switch: one route on/off, saved straight away. On failure the switch flips back and says why.
+    $('#system-routes-table tbody').on('change', '[data-toggle-route]', function () {
+        var sw = this;
+        var on = sw.checked;
+        sw.disabled = true;
+        api('toggle', { kind: sw.getAttribute('data-kind'), name: sw.getAttribute('data-name'), enabled: on ? '1' : '0' })
+            .then(function (res) {
+                notify(res);
+                if (!res || res.result !== 1) { sw.checked = !on; }
+                table.ajax.reload(null, false);
+            })
+            .catch(function () {
+                sw.checked = !on;
+                TigerDOM.notify(fb, Tiger.t('netErr'), { type: 'error' });
+            })
+            .then(function () { sw.disabled = false; });
+    });
 
     $('#system-routes-table tbody').on('click', '[data-act]', function () {
         var btn  = this;
