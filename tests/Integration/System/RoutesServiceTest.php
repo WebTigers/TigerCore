@@ -133,6 +133,27 @@ final class RoutesServiceTest extends IntegrationTestCase
     }
 
     #[Test]
+    public function a_search_leads_with_the_paths_that_start_with_it(): void
+    {
+        $this->loginAs('admin');
+        foreach (['admin', '/admin'] as $q) {
+            $res = $this->call('datatable', ['draw' => 1, 'start' => 0, 'length' => 500, 'search' => ['value' => $q]]);
+            $this->ok($res);
+            $paths = array_column((array) $res->data['data'], 'pattern');
+            $this->assertNotEmpty($paths, "'$q' finds something");
+            $lead = array_slice($paths, 0, 3);
+            $this->assertContains('admin/routes', $lead, "'$q' leads with /admin/routes");
+            $firstElsewhere = null;
+            foreach ($paths as $i => $p) { if (strpos('/' . $p, '/admin') !== 0) { $firstElsewhere = $i; break; } }
+            foreach ($paths as $i => $p) {
+                if (strpos('/' . $p, '/admin') === 0) {
+                    $this->assertLessThan($firstElsewhere ?? PHP_INT_MAX, $i, "/$p ranks above routes that only mention admin");
+                }
+            }
+        }
+    }
+
+    #[Test]
     public function a_user_below_admin_gets_nothing(): void
     {
         $this->loginAs('manager');

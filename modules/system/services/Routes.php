@@ -56,25 +56,29 @@ class System_Service_Routes extends Tiger_Service_Service
         $rows = array_values(array_filter($rows, function ($r) use ($source, $q) {
             if ($source !== '' && $r['source'] !== $source) { return false; }
             if ($q === '') { return true; }
-            $hay = strtolower($r['name'] . ' ' . $r['pattern'] . ' ' . $r['target'] . ' ' . $r['source'] . ' ' . $r['module']);
+            // The path is searched as it is typed in a browser — with its leading slash — so "/admin" matches.
+            $hay = strtolower($r['name'] . ' /' . $r['pattern'] . ' ' . $r['target'] . ' ' . $r['source'] . ' ' . $r['module']);
             return strpos($hay, $q) !== false;
         }));
         $filtered = count($rows);
 
         $cols = [0 => 'name', 1 => 'pattern', 2 => 'target', 3 => 'source', 4 => 'order'];
         $ord  = $dt['order'][0] ?? null;
-        if ($ord !== null && isset($cols[$ord['column']])) {
-            $col = $cols[$ord['column']];
-            $dir = $ord['dir'] === 'DESC' ? -1 : 1;
-            usort($rows, function ($a, $b) use ($col, $dir) {
-                if ($col === 'order') {
-                    return $dir * (self::_rank($a) <=> self::_rank($b));
-                }
-                return $dir * strcasecmp((string) $a[$col], (string) $b[$col]);
-            });
-        } else {
-            usort($rows, function ($a, $b) { return self::_rank($a) <=> self::_rank($b); });
-        }
+        $col  = ($ord !== null && isset($cols[$ord['column']])) ? $cols[$ord['column']] : 'order';
+        $dir  = ($ord !== null && $ord['dir'] === 'DESC') ? -1 : 1;
+        usort($rows, function ($a, $b) use ($col, $dir, $q) {
+            // A search ranks by WHERE it matched first — the path starting with it, then the path containing
+            // it, then a match on a name, target or module — so "admin" leads with /admin…, not every route
+            // whose controller happens to be called admin. The chosen column order breaks ties.
+            if ($q !== '') {
+                $rel = self::_relevance($a, $q) <=> self::_relevance($b, $q);
+                if ($rel !== 0) { return $rel; }
+            }
+            if ($col === 'order') {
+                return $dir * (self::_rank($a) <=> self::_rank($b));
+            }
+            return $dir * strcasecmp((string) $a[$col], (string) $b[$col]);
+        });
 
         $canOverride = $this->_isAllowed('override');
         $canRevert   = $this->_isAllowed('revert');
@@ -391,6 +395,15 @@ class System_Service_Routes extends Tiger_Service_Service
             'set'     => $set,
             'cleared' => array_values($clear),
         ]);
+    }
+
+    /** How well a row matches a search: 0 = its path starts with it, 1 = its path contains it, 2 = elsewhere. */
+    protected static function _relevance(array $r, $q)
+    {
+        $path = '/' . strtolower((string) $r['pattern']);
+        $q    = '/' . ltrim((string) $q, '/');
+        if (strpos($path, $q) === 0) { return 0; }
+        return strpos($path, trim($q, '/')) !== false ? 1 : 2;
     }
 
     /** Default list order: router routes in match order, then aliases by priority, then the CMS fallback. */
