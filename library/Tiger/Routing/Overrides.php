@@ -139,12 +139,52 @@ class Tiger_Routing_Overrides
         self::$_declared = [];
     }
 
+    /**
+     * The module declarations alone (no config on top) — for the route manager, which shows what a
+     * module shipped next to what the admin changed (TIGER-569).
+     *
+     * @return array<string,array> name => declared spec
+     */
+    public static function declared()
+    {
+        return self::$_declared;
+    }
+
+    /**
+     * The raw `tiger.routing.override.*` config entries — what the admin tier sets, before any merge.
+     *
+     * @param  Zend_Config|null $config config to read (defaults to the registry)
+     * @return array<string,array> name => partial spec
+     */
+    public static function configured($config = null)
+    {
+        return self::_fromConfig($config);
+    }
+
+    /**
+     * Is this public path head a reserved kernel surface no route may claim (/api, /auth, /admin)?
+     *
+     * @param  string $prefix a path or prefix
+     * @return bool
+     */
+    public static function isReserved($prefix)
+    {
+        return self::_isReserved(trim((string) $prefix, '/'));
+    }
+
     /** The `tiger.routing.override.*` config subtree as [name => partial spec], or []. */
     protected static function _fromConfig($config)
     {
         $cfg = $config;
         if ($cfg === null && Zend_Registry::isRegistered('Zend_Config')) {
             $cfg = Zend_Registry::get('Zend_Config');
+            // The local.ini off switch (TIGER-569): with `tiger.routing.db = 0` the DB tier is ignored and
+            // only the file tiers count, so a route an admin broke the site with can be switched off from
+            // the box.
+            if (!Tiger_Routing_Table::dbEnabled()) {
+                $ini = Tiger_Model_Config::iniValue('tiger.routing.override');
+                return is_array($ini) ? $ini : [];
+            }
         }
         if (!$cfg instanceof Zend_Config) {
             return [];

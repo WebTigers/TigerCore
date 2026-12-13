@@ -40,6 +40,16 @@ class System_Bootstrap extends Zend_Application_Module_Bootstrap
             'resource' => 'System_SitesController',
             'order'    => 40,
         ]);
+        // Routes (TIGER-569) — every route the install answers to, and the overrides of them. A tool for the
+        // people who run the site, so it sits under Settings (admin+ sees it; overriding needs superadmin+).
+        Tiger_Admin_Settings::register([
+            'key'      => 'system_routes',
+            'label'    => 'system.nav.routes',
+            'icon'     => 'fa-route',
+            'href'     => '/admin/routes',
+            'resource' => 'System_RoutesController',
+            'order'    => 42,
+        ]);
         // Theme content (TIGER-455) — the remote theme-content mirror's status + "Update now". Shown only where a
         // remote content source is configured: on every other install there is nothing to fetch.
         if ((new Tiger_Theme_Remote())->isEnabled()) {

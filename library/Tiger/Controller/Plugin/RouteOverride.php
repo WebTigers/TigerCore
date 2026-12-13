@@ -24,6 +24,23 @@
 class Tiger_Controller_Plugin_RouteOverride extends Zend_Controller_Plugin_Abstract
 {
     /**
+     * Before routing: apply the admin's overrides of named router routes (Tiger_Routing_Table — TIGER-569).
+     * Here rather than at bootstrap because every module has registered its routes by now and the config
+     * cascade (where the overrides live) is built. Never throws: a broken override leaves the shipped route.
+     *
+     * @param  Zend_Controller_Request_Abstract $request the current request
+     * @return void
+     */
+    public function routeStartup(Zend_Controller_Request_Abstract $request)
+    {
+        try {
+            Tiger_Routing_Table::apply(Zend_Controller_Front::getInstance()->getRouter());
+        } catch (Throwable $e) {
+            error_log('Tiger_Routing_Table: overrides not applied — ' . $e->getMessage());
+        }
+    }
+
+    /**
      * Rewrite an unmatched URL to a declared override's canonical MVC target, with the
      * remaining path handed on as the `slug` param.
      *

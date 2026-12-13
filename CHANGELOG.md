@@ -6,6 +6,27 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.74.0] — 2026-12-13
+
+### Added — the route manager (`/admin/routes`, TIGER-569)
+- One list of every URL the site answers to: named routes (platform, core/app `routes.ini`, module `routes.ini`,
+  module code), pretty aliases, every controller page the default route reaches, every public content page from
+  the sitemap registry, and the CMS fallback — each with its source and, for named routes, its match order.
+  Filter by source, search by path (a typed leading slash matches; paths that start with the search come first).
+- **Test a URL** — which route answers a path and what it opens, without changing anything.
+- **Add a route** (admin+) — a path pointed at a controller action. It only answers a URL no existing page
+  handles, so it can't take over a page. Remove it from its row.
+- **Override a shipped route** (superadmin+) — new path, new target, priority, or off — and **Revert** it.
+  Stored in the global config tier (`tiger.routing.route.<name>.*` / `tiger.routing.override.<name>.*`); a value
+  set back to what shipped is cleared, never pinned.
+- **A switch on every route** that can change: an admin switches the routes added here, a superadmin also
+  switches shipped ones. The first thing to reach for when a route breaks something.
+- **Guardrails** — the platform's own routes and anything under `/api`, `/auth`, `/admin`, `/login`, `/logout`
+  are locked; a new path can't start with a variable or `*`; a target must be a real controller action; every
+  write can be previewed for clashing routes and is logged. **Recovery:** `tiger.routing.db = 0` in `local.ini`
+  (file tier only) ignores every route saved from the screen.
+- New `@api` classes: `Tiger_Routing_Table`; `Tiger_Model_Config::iniValue()` reads the file tier alone.
+
 ## [1.73.0] — 2026-11-25
 
 ### Added — analytics dashboard remembers its view; one day charts by hour

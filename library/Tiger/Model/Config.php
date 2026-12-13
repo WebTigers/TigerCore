@@ -186,8 +186,15 @@ class Tiger_Model_Config extends Tiger_Model_Table
         return self::$_tiers[$k];
     }
 
-    /** A scalar from the ini tier (see setIniBase), or null when unset / a section. */
-    private static function _iniValue($key)
+    /**
+     * A value from the ini (file) tier alone — never the DB tier on top. A section comes back as an array.
+     * For settings the DB must never be able to change, such as an emergency off switch that lives in
+     * local.ini (TIGER-569's `tiger.routing.db`).
+     *
+     * @param  string $key the dot-notation key
+     * @return mixed the scalar or array, or null when unset
+     */
+    public static function iniValue($key)
     {
         $node = self::$_iniBase;
         if ($node === null) {
@@ -198,6 +205,13 @@ class Tiger_Model_Config extends Tiger_Model_Table
             if (!is_array($node) || !array_key_exists($seg, $node)) { return null; }
             $node = $node[$seg];
         }
+        return $node;
+    }
+
+    /** A scalar from the ini tier (see setIniBase), or null when unset / a section. */
+    private static function _iniValue($key)
+    {
+        $node = self::iniValue($key);
         return is_scalar($node) ? $node : null;
     }
 

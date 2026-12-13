@@ -1,0 +1,187 @@
+<?php
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2026 WebTigers. Tiger™ and WebTigers™ are trademarks of WebTigers.
+/**
+ * Routes (TIGER-569) — every route the install answers to, a URL tester, "add a route", and (superadmin+) the
+ * override modal. A DataTables grid sourced from /api (System_Service_Routes::datatable). No inline JS/CSS; the
+ * wiring is in /_modules/system/js/system.routes.js and localized strings ride the i18n carrier.
+ */
+$this->i18n([
+    'search'        => 'system.routes.js.search',
+    'netErr'        => 'system.routes.js.net_error',
+    'edit'          => 'system.routes.js.edit',
+    'revert'        => 'system.routes.js.revert',
+    'remove'        => 'system.routes.js.remove',
+    'confirmRevert' => 'system.routes.js.confirm_revert',
+    'confirmRemove' => 'system.routes.js.confirm_remove',
+    'confirmSave'   => 'system.routes.js.confirm_save',
+    'confirmAdd'    => 'system.routes.js.confirm_add',
+    'conflicts'     => 'system.routes.js.conflicts',
+    'noConflicts'   => 'system.routes.js.no_conflicts',
+    'save'          => 'system.routes.js.save',
+    'add'           => 'system.routes.js.add',
+    'on'            => 'system.routes.on',
+    'off'           => 'system.routes.off',
+    'overridden'    => 'system.routes.js.overridden',
+    'locked'        => 'system.routes.js.locked',
+    'was'           => 'system.routes.js.was',
+    'byRoute'       => 'system.routes.js.by_route',
+    'byAlias'       => 'system.routes.js.by_alias',
+    'byCms'         => 'system.routes.js.by_cms',
+    'srcKernel'     => 'system.routes.source.kernel',
+    'srcCore'       => 'system.routes.source.core',
+    'srcApp'        => 'system.routes.source.app',
+    'srcModule'     => 'system.routes.source.module',
+    'srcCode'       => 'system.routes.source.code',
+    'srcCustom'     => 'system.routes.source.custom',
+    'kindAlias'     => 'system.routes.js.alias',
+    'kindFallback'  => 'system.routes.js.fallback',
+    'kindAction'    => 'system.routes.js.action',
+    'kindPage'      => 'system.routes.js.page',
+    'srcAction'     => 'system.routes.source.action',
+    'srcContent'    => 'system.routes.source.content',
+    'toggleLabel'   => 'system.routes.js.toggle_label',
+]);
+?>
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h1 class="h3 mb-1"><i class="fa-solid fa-route me-2"></i><?= $this->t('system.routes.title') ?></h1>
+        <p class="text-body-secondary mb-0"><?= $this->t('system.routes.subtitle') ?></p>
+    </div>
+</div>
+
+<div id="system-routes-feedback"></div>
+
+<?php if (!empty($this->dbOff)): ?>
+<div class="alert alert-warning"><i class="fa-solid fa-power-off me-2"></i><?= $this->t('system.routes.db_off') ?></div>
+<?php elseif (!empty($this->canOverride)): ?>
+<div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation me-2"></i><?= $this->t('system.routes.warning') ?></div>
+<?php elseif (!empty($this->canAdd)): ?>
+<div class="alert alert-info"><i class="fa-solid fa-circle-info me-2"></i><?= $this->t('system.routes.warning_admin') ?></div>
+<?php endif; ?>
+
+<form id="system-routes-form" novalidate>
+    <?= $this->form->getElement('_csrf') ?>
+</form>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header fw-semibold"><i class="fa-solid fa-magnifying-glass me-2"></i><?= $this->t('system.routes.test') ?></div>
+            <div class="card-body">
+                <div class="input-group input-group-sm">
+                    <input type="text" id="system-routes-test-path" class="form-control" maxlength="512" placeholder="/store/widget" aria-label="<?= $this->escape($this->t('system.routes.test_path')) ?>">
+                    <button type="button" id="system-routes-test" class="btn btn-outline-primary"><?= $this->t('system.routes.test_btn') ?></button>
+                </div>
+                <div id="system-routes-test-result" class="small mt-3" aria-live="polite"></div>
+                <p class="text-body-secondary small mt-3 mb-0"><?= $this->t('system.routes.test_hint') ?></p>
+            </div>
+        </div>
+    </div>
+<?php if (!empty($this->canAdd)): ?>
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header fw-semibold"><i class="fa-solid fa-plus me-2"></i><?= $this->t('system.routes.add') ?></div>
+            <div class="card-body">
+                <div id="system-routes-add-form" class="row g-2">
+                    <div class="col-sm-6">
+                        <label class="form-label small" for="system-route-name"><?= $this->t('system.routes.name') ?></label>
+                        <?= $this->form->getElement('name') ?>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small" for="system-route-pattern"><?= $this->t('system.routes.pattern') ?></label>
+                        <?= $this->form->getElement('pattern') ?>
+                    </div>
+                    <div class="col-sm-8">
+                        <label class="form-label small" for="system-route-target"><?= $this->t('system.routes.target') ?></label>
+                        <?= $this->form->getElement('target') ?>
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label small" for="system-route-priority"><?= $this->t('system.routes.priority') ?></label>
+                        <?= $this->form->getElement('priority') ?>
+                    </div>
+                    <div class="col-12">
+                        <button type="button" id="system-routes-add" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-2"></i><?= $this->t('system.routes.add_btn') ?></button>
+                    </div>
+                </div>
+                <p class="text-body-secondary small mt-3 mb-0"><?= $this->t('system.routes.add_hint') ?></p>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+            <label class="form-label small mb-0" for="system-routes-source"><?= $this->t('system.routes.filter_source') ?></label>
+            <select id="system-routes-source" class="form-select form-select-sm w-auto">
+                <option value=""><?= $this->t('system.routes.source.all') ?></option>
+                <?php foreach (['kernel', 'core', 'app', 'module', 'code', 'custom', 'action', 'content'] as $s): ?>
+                <option value="<?= $s ?>"><?= $this->t('system.routes.source.' . $s) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="table-responsive">
+            <table id="system-routes-table" class="table table-hover align-middle w-100">
+                <thead>
+                    <tr>
+                        <th><?= $this->t('system.routes.col.name') ?></th>
+                        <th><?= $this->t('system.routes.col.pattern') ?></th>
+                        <th><?= $this->t('system.routes.col.target') ?></th>
+                        <th><?= $this->t('system.routes.col.source') ?></th>
+                        <th><?= $this->t('system.routes.col.order') ?></th>
+                        <th data-orderable="false"><?= $this->t('system.routes.col.status') ?></th>
+                        <th class="text-end" data-orderable="false"><?= $this->t('system.routes.col.actions') ?></th>
+                    </tr>
+                </thead>
+            </table>
+        </div>
+    </div>
+</div>
+
+<?php if (!empty($this->canOverride)): ?>
+<div class="modal fade" id="system-routes-edit" tabindex="-1" aria-labelledby="system-routes-edit-title" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="system-routes-edit-title"><?= $this->t('system.routes.edit_title') ?> <code id="system-routes-edit-name"></code></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?= $this->escape($this->t('system.routes.close')) ?>"></button>
+            </div>
+            <div class="modal-body">
+                <form id="system-routes-edit-form" novalidate>
+                    <?= $this->editForm->getElement('kind') ?>
+                    <?= $this->editForm->getElement('name') ?>
+                    <div class="mb-3">
+                        <label class="form-label small" for="system-route-edit-pattern"><?= $this->t('system.routes.pattern') ?></label>
+                        <?= $this->editForm->getElement('pattern') ?>
+                        <div class="form-text" id="system-routes-edit-was-pattern"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small" for="system-route-edit-target"><?= $this->t('system.routes.target') ?></label>
+                        <?= $this->editForm->getElement('target') ?>
+                        <div class="form-text" id="system-routes-edit-was-target"></div>
+                    </div>
+                    <div class="mb-3" id="system-routes-edit-priority-wrap">
+                        <label class="form-label small" for="system-route-edit-priority"><?= $this->t('system.routes.priority') ?></label>
+                        <?= $this->editForm->getElement('priority') ?>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small" for="system-route-edit-enabled"><?= $this->t('system.routes.enabled') ?></label>
+                        <?= $this->editForm->getElement('enabled') ?>
+                    </div>
+                    <p class="text-body-secondary small mb-0" id="system-routes-edit-fixed"><?= $this->t('system.routes.not_editable') ?></p>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal"><?= $this->t('system.routes.cancel') ?></button>
+                <button type="button" id="system-routes-edit-save" class="btn btn-danger btn-sm"><?= $this->t('system.routes.js.save') ?></button>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
+<?php
+$this->pageScript('/_modules/system/js/system.routes.js', ['defer' => true]);
+?>
