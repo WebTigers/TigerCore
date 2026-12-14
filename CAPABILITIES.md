@@ -5,7 +5,7 @@
 > before assuming something isn't built. `@api` = stable to build on; `@internal` = may change.
 > Grouped by **capability** (across layers), not by directory.
 
-**265 classes** across **33 capabilities** · **27 modules**. Full prose: [FEATURES.md](FEATURES.md) (what) · [ARCHITECTURE.md](ARCHITECTURE.md) (why). Not-yet-built: [BACKLOG.md](BACKLOG.md).
+**266 classes** across **33 capabilities** · **27 modules**. Full prose: [FEATURES.md](FEATURES.md) (what) · [ARCHITECTURE.md](ARCHITECTURE.md) (why). Not-yet-built: [BACKLOG.md](BACKLOG.md).
 
 ## Capabilities (`library/Tiger`)
 
@@ -339,6 +339,7 @@
 - **Tiger_Analytics_Adapter_Interface** `@api` — the contract every analytics REPORTING provider implements.  ·  `library/Tiger/Analytics/Adapter/Interface.php`
 - **Tiger_Analytics_Adapter_Matomo** `@api` — self-hosted Matomo reporting behind the provider-agnostic registry.  ·  `library/Tiger/Analytics/Adapter/Matomo.php`
 - **Tiger_Analytics_Tracker_Interface** `@api` — the optional SEND side of an analytics provider: a server-side event.  ·  `library/Tiger/Analytics/Tracker/Interface.php`
+- **Tiger_Api_Docs** `@api` — what an AI agent reads to learn how Tiger is built (TIGER-575).  ·  `library/Tiger/Api/Docs.php`
 - **Tiger_Comment** `@api` — the subject registry and policy gate for comments, ratings and reviews.  ·  `library/Tiger/Comment.php`
 - **Tiger_Comment_Spam** `@api` — the spam-check registry, and the first checker: the in-platform AI agent.  ·  `library/Tiger/Comment/Spam.php`
 - **Tiger_Git** `@api` — the facade + shared constants for the platform's one git/GitHub layer (TIGER-334).  ·  `library/Tiger/Git.php`

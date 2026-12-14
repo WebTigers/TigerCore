@@ -416,7 +416,8 @@ OAuth client for remote servers that require it, and per-tool (not per-connectio
   content / an output schema (richer, newer). Start with text?
 - **Discovery signal — partly settled (TIGER-574).** `/.well-known/api-catalog`, `/llms.txt`, the admin
   `<head>` and `GET /api/guide` now lead an agent to the `/api` catalog, and the guide states whether `/mcp`
-  is on. A dedicated MCP well-known entry (`/.well-known/mcp`) is still open.
+  is on. The `initialize` instructions point at the platform docs on GitHub at this release and at
+  `/api/docs` (TIGER-575). A dedicated MCP well-known entry (`/.well-known/mcp`) is still open.
 
 ---
 

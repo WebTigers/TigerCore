@@ -79,7 +79,8 @@ class Tiger_Mcp_Server
         $instructions = 'Tiger platform MCP server. Each tool is one of this token\'s role-allowed '
                       . '/api operations, named "<module>__<service>__<method>"; call one with its '
                       . 'form fields as arguments. Reads are safe; writes run validate→transaction '
-                      . 'and are gated by the same ACL a human of this role has.';
+                      . 'and are gated by the same ACL a human of this role has.'
+                      . "\n\nHow Tiger is built: " . self::_docsPointer();
         $menu = self::_skillMenuText($orgId);
         if ($menu !== '') {
             $instructions .= "\n\n" . $menu . "\nLoad a skill's full instructions with the " . self::SKILL_TOOL
@@ -92,6 +93,24 @@ class Tiger_Mcp_Server
             'serverInfo'      => ['name' => 'Tiger', 'version' => Tiger_Version::VERSION],
             'instructions'    => $instructions,
         ];
+    }
+
+    /**
+     * Where an MCP client learns how Tiger is built (TIGER-575): the public platform docs at this
+     * release on GitHub (no extra credential needed), and the web docs.
+     */
+    protected static function _docsPointer()
+    {
+        $src = class_exists('Tiger_Api_Docs') ? Tiger_Api_Docs::sourceUrl('AGENTS') : '';
+        $out = 'read AGENTS.md (conventions), ARCHITECTURE.md and CAPABILITIES.md before writing code';
+        if ($src !== '') {
+            $out .= ' — ' . dirname($src) . '/ (this release on GitHub)';
+        }
+        $web = class_exists('Tiger_Api_Docs') ? (array) Tiger_Api_Docs::manifest()['web'] : [];
+        if (!empty($web[0]['url'])) {
+            $out .= '; guides at ' . $web[0]['url'];
+        }
+        return $out . '. Over HTTP with a Bearer token: GET /api/guide and /api/docs.';
     }
 
     /** The org's active-skills menu text ('' with no org, no skills, or no skills support). */

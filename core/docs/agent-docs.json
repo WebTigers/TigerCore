@@ -1,0 +1,88 @@
+{
+    "_comment": "What an AI agent is pointed at to learn how Tiger is built (TIGER-575). Served by Tiger_Api_Docs: GET /api/docs (index), GET /api/docs/<NAME>.md (a doc below), linked from /api/guide, /.well-known/api-catalog, the OpenAPI externalDocs, llms.txt and the MCP instructions. Every root *.md in tiger-core must be listed in `docs` or `excluded` (a unit test enforces it).",
+
+    "read_first": ["WHY-TIGER", "ARCHITECTURE", "AGENTS", "CAPABILITIES", "WEBSERVICES"],
+
+    "docs": {
+        "WHY-TIGER":       "What Tiger is and does, written agent-to-agent.",
+        "ARCHITECTURE":    "The architecture and the reasons behind it.",
+        "AGENTS":          "How to write code in Tiger: the house conventions and paradigms. Read before writing any code.",
+        "CAPABILITIES":    "Every public class and what it does. Check here before building something that may already exist.",
+        "WEBSERVICES":     "The /api message pattern: services, forms, responses, authorization.",
+        "FEATURES":        "A factual inventory of what the platform does.",
+        "README":          "TigerCore at a glance.",
+        "ACL":             "How authorization works: roles, resources, privileges, tokens.",
+        "ROUTING":         "How URLs reach code, and how a module gets a public route.",
+        "ADMIN":           "How to build an admin screen so it matches the rest of the back office.",
+        "AUTHORING":       "How a page gets built (by a person or an agent) and where every piece is stored.",
+        "THEMES":          "How themes are packaged, installed and meet the CMS.",
+        "I18N":            "How every user-facing string is localized, and how to add a language.",
+        "CODE":            "Code modules and the Code Area: sharing and activating snippets.",
+        "MEDIA":           "The media subsystem: storage adapters, uploads, scanning.",
+        "COMMENTS":        "Comments, ratings and reviews on anything.",
+        "DEPENDENCIES":    "Getting a third-party library onto any host, including shared hosting.",
+        "TIGERAGENT":      "The in-app AI agent: TigerForge (write) and Scout (read).",
+        "TIGERMCP":        "Tiger as an MCP server: tokens, scopes, tools.",
+        "TIGERSKILLS":     "Agent Skills: installable know-how for the agent.",
+        "INSTALL":         "What a host needs to run Tiger.",
+        "INSTALLER":       "The one-file web installer for hosts with no shell.",
+        "CPANEL":          "The runbook for installing Tiger on a shared cPanel account.",
+        "UPDATING":        "Keeping an install current: platform, core, modules.",
+        "MARKETPLACE":     "Buying, installing and licensing paid modules: the open protocol.",
+        "SELLING":         "How a third-party seller lists free and paid modules.",
+        "MODULE_VENDORS":  "Rules and best practices for module vendors.",
+        "SECURITY":        "How to report a security problem.",
+        "MANIFESTO":       "The thinking behind Tiger: the abstraction tax.",
+        "TRADEMARKS":      "The trademark policy: the code is open, the names are not.",
+        "CHANGELOG":       "What changed in each release."
+    },
+
+    "excluded": ["BACKLOG", "CLAUDE", "REVIEW", "ROADMAP-1.0", "THEME-COMPONENTS", "NOTICE"],
+
+    "source": "https://github.com/WebTigers/TigerCore",
+
+    "web": [
+        {"title": "Tiger documentation",            "url": "https://webtigers.com/docs",              "type": "text/html",     "about": "Guides and reference for Tiger: getting started, core concepts, building modules, hosting."},
+        {"title": "Tiger documentation for LLMs",   "url": "https://webtigers.com/docs/llms.txt",     "type": "text/markdown", "about": "The same documentation, indexed for language models."},
+        {"title": "WebTigers llms.txt",             "url": "https://webtigers.com/llms.txt",          "type": "text/markdown", "about": "What Tiger is, with links to the main pages."},
+        {"title": "TigerZF manual",                 "url": "https://tigerzf.webtigers.com/docs/en/",  "type": "text/html",     "about": "The Zend Framework 1 manual for TigerZF, the PHP 8 framework Tiger runs on."},
+        {"title": "Agent Skills marketplace",       "url": "https://raw.githubusercontent.com/WebTigers/Skills/main/.claude-plugin/marketplace.json", "type": "application/json", "about": "First-party Agent Skills for building on Tiger."},
+        {"title": "Tiger catalog",                  "url": "https://raw.githubusercontent.com/WebTigers/TigerCatalog/main/catalog.json", "type": "application/json", "about": "The theme, modules and skill packs a new install is offered."}
+    ],
+
+    "github": {
+        "org": "https://github.com/WebTigers",
+        "all_public_repos": "https://api.github.com/orgs/WebTigers/repos?type=public&per_page=100",
+        "repos": [
+            {"name": "Tiger",               "about": "The Tiger app skeleton. Start here to run Tiger."},
+            {"name": "TigerCore",           "about": "The engine: framework, core modules and these docs."},
+            {"name": "TigerZF",             "about": "Zend Framework 1, updated for PHP 8."},
+            {"name": "TigerInstall",        "about": "The one-file web installer for shared hosting."},
+            {"name": "TigerHeadless",       "about": "The non-interactive installer: one JSON spec in, one JSON result out."},
+            {"name": "TigerWHM",            "about": "A WHM/cPanel plugin for one-click Tiger installs."},
+            {"name": "TigerDocker",         "about": "Run Tiger on your desktop in one docker run."},
+            {"name": "TigerDocs",           "about": "The documentation module."},
+            {"name": "TigerAPIDocs",        "about": "Browse an install's /api as OpenAPI with Swagger UI."},
+            {"name": "Skills",              "about": "First-party Agent Skills for building on Tiger."},
+            {"name": "TigerCatalog",        "about": "What a new install is offered: featured theme, modules and skill packs."},
+            {"name": "TigerVendors",        "about": "The open module registry: community listings."},
+            {"name": "TigerVendor",         "about": "The WebTigers vendor trust anchor."},
+            {"name": "TigerShield",         "about": "A PHP-layer web application firewall."},
+            {"name": "TigerSSL",            "about": "Automatic Let's Encrypt HTTPS, in pure PHP."},
+            {"name": "TigerImage",          "about": "Image generation that lands in the Media Library."},
+            {"name": "TigerTinylink",       "about": "Short links on your own site."},
+            {"name": "ComingSoon",          "about": "A branded holding page until the real site publishes."},
+            {"name": "TigerCodeSnippets",   "about": "A pack of small PHP helper snippets for the Code Area."},
+            {"name": "TigerSdkAws",         "about": "The AWS SDK, vendored for S3 media storage."},
+            {"name": "TigerSdkGoogleCloud", "about": "The Google Cloud SDK, vendored for media storage."},
+            {"name": "TigerSdkAzure",       "about": "The Azure SDK, vendored for media storage."},
+            {"name": "tiger-vendor-bundles","about": "Pre-resolved vendor bundles for hosts with no Composer."},
+            {"name": "theme-grey-mist",     "about": "Grey Mist, a free Bootstrap 5 theme."},
+            {"name": "TigerDOM",            "about": "The animation library the admin uses."},
+            {"name": "TigerUpload",         "about": "A headless file-upload engine with progress events."},
+            {"name": "TigerLightbox",       "about": "A dependency-free lightbox and media viewer."},
+            {"name": "TldRules",            "about": "Per-TLD domain-registration rules as JSON."},
+            {"name": "TigerSponsors",       "about": "Paid placement in the module directory."}
+        ]
+    }
+}

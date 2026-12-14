@@ -137,6 +137,44 @@ final class CoreControllerActionsTest extends ControllerTestCase
         $this->assertSame('Acme API', $json['info']['title'] ?? '', 'the site name titles the spec');
     }
 
+    #[Test]
+    public function docs_action_404s_for_a_guest_when_discovery_is_disabled(): void
+    {
+        $res = $this->dispatchAction(ApiController::class, 'docs', [], 'GET');
+        $this->assertSame(404, $res->getHttpResponseCode());
+    }
+
+    #[Test]
+    public function docs_action_lists_the_docs_and_serves_only_listed_ones(): void
+    {
+        $this->setTigerConfig(['api' => ['discovery' => '1']]);
+        $res  = $this->dispatchAction(ApiController::class, 'docs', [], 'GET');
+        $json = $this->jsonResponse();
+        $this->assertSame(200, $res->getHttpResponseCode());
+        $this->assertContains('AGENTS', array_column($json['platform'] ?? [], 'name'));
+        $this->assertNotEmpty($json['github']['repos'] ?? []);
+
+        $res = $this->dispatchAction(ApiController::class, 'docs', ['doc' => 'AGENTS.md'], 'GET');
+        $this->assertSame(200, $res->getHttpResponseCode());
+        $this->assertStringStartsWith('# AGENTS.md', $this->echoed);
+
+        $res = $this->dispatchAction(ApiController::class, 'docs', ['doc' => 'BACKLOG.md'], 'GET');
+        $this->assertSame(404, $res->getHttpResponseCode(), 'an excluded doc is not served');
+    }
+
+    #[Test]
+    public function the_catalog_and_guide_point_at_the_docs(): void
+    {
+        $this->dispatchAction(ApiController::class, 'catalog', [], 'GET');
+        $set = $this->jsonResponse()['linkset'][0] ?? [];
+        $hrefs = array_column($set['service-doc'] ?? [], 'href');
+        $this->assertNotEmpty(array_filter($hrefs, function ($h) { return substr($h, -9) === '/api/docs'; }), 'the docs index is a service-doc');
+        $this->assertNotEmpty($set['related'] ?? []);
+
+        $this->dispatchAction(ApiController::class, 'guide', [], 'GET');
+        $this->assertStringContainsString('## 6. How Tiger is built', $this->echoed);
+    }
+
     // ===== IndexController ====================================================
 
     #[Test]

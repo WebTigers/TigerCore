@@ -6,6 +6,36 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.77.0] — 2026-12-14
+
+### Added — how Tiger is built, for agents (TIGER-575)
+- **`GET /api/docs`** — a JSON index of the platform docs (AGENTS, ARCHITECTURE, CAPABILITIES, WEBSERVICES …),
+  each active module's AGENTS.md, the reading order, Tiger's docs sites and every public WebTigers GitHub repo.
+  **`GET /api/docs/<NAME>.md`** serves one doc as markdown. Same gate as `/api/openapi`: any signed-in caller;
+  a guest only with `tiger.api.discovery`. Only docs listed in `core/docs/agent-docs.json` are served.
+- `/api/guide` gains §6 "How Tiger is built" (reading order, local and GitHub links at this release's tag) and
+  §7 "Tiger on the web". `/.well-known/api-catalog`, the OpenAPI `externalDocs`, `/llms.txt` and the MCP
+  `initialize` instructions point at them too.
+- New `@api` class `Tiger_Api_Docs`.
+
+## [1.76.0] — 2026-12-14
+
+### Added — API discovery for agents (TIGER-574)
+- `GET /api/openapi` for any signed-in caller (session or Bearer), clipped to that caller's role; each operation
+  carries `x-tiger-message` and `x-tiger-read-only`. `GET /api/guide`, `GET /.well-known/api-catalog` (RFC 9727),
+  RFC 8631 `<head>` links on admin pages, an `## API` section in `/llms.txt`, and error hints (`data.catalog`,
+  `data.available`) on an empty or wrong `/api` call.
+
+### Security
+- With `tiger.api.discovery` on, `/api/openapi` listed every operation to guests; a guest now sees only what a guest
+  may call.
+
+## [1.75.0] — 2026-12-14
+
+### Added — set-password prompt (TIGER-573)
+- A signed-in user with no password sees a card on admin pages asking them to set one ("Not now" holds for the
+  browser session). Users whose password belongs to an external credential provider are never prompted.
+
 ## [1.74.0] — 2026-12-13
 
 ### Added — the route manager (`/admin/routes`, TIGER-569)
