@@ -158,4 +158,9 @@ return [
     'profile.js.cropper_failed' => 'Impossible de démarrer l’outil de recadrage : %s',
     'profile.nav.label' => 'Profil',
     'profile.nav.org' => 'Mon organisation',
+    'profile.prompt.title' => 'Définissez un mot de passe',
+    'profile.prompt.body'  => 'Votre compte n’a pas encore de mot de passe. Définissez-en un pour pouvoir vous reconnecter une fois cette session terminée.',
+    'profile.prompt.save'  => 'Enregistrer le mot de passe',
+    'profile.prompt.later' => 'Plus tard',
+    'profile.prompt.done'  => 'Mot de passe enregistré. Vous pouvez maintenant vous connecter avec votre e-mail ou votre nom d’utilisateur et ce mot de passe.',
 ];

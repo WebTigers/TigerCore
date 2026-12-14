@@ -157,4 +157,9 @@ return [
     'profile.js.cropper_failed' => 'Der Zuschneider konnte nicht gestartet werden: %s',
     'profile.nav.label' => 'Profil',
     'profile.nav.org' => 'Meine Organisation',
+    'profile.prompt.title' => 'Passwort festlegen',
+    'profile.prompt.body'  => 'Ihr Konto hat noch kein Passwort. Legen Sie eines fest, damit Sie sich nach dieser Sitzung wieder anmelden können.',
+    'profile.prompt.save'  => 'Passwort speichern',
+    'profile.prompt.later' => 'Später',
+    'profile.prompt.done'  => 'Passwort gespeichert. Sie können sich jetzt mit Ihrer E-Mail-Adresse oder Ihrem Benutzernamen und diesem Passwort anmelden.',
 ];

@@ -157,4 +157,9 @@ return [
     'profile.js.cropper_failed' => 'क्रॉपर शुरू नहीं हो सका: %s',
     'profile.nav.label' => 'प्रोफ़ाइल',
     'profile.nav.org' => 'मेरा संगठन',
+    'profile.prompt.title' => 'पासवर्ड सेट करें',
+    'profile.prompt.body'  => 'आपके खाते में अभी कोई पासवर्ड नहीं है। एक सेट करें ताकि यह सत्र खत्म होने के बाद आप फिर से साइन इन कर सकें।',
+    'profile.prompt.save'  => 'पासवर्ड सेट करें',
+    'profile.prompt.later' => 'अभी नहीं',
+    'profile.prompt.done'  => 'पासवर्ड सेट हो गया। अब आप अपने ईमेल या यूज़रनेम और इस पासवर्ड से साइन इन कर सकते हैं।',
 ];
