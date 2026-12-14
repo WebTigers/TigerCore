@@ -99,6 +99,9 @@ $_dtLang = [
         <?= $this->render('_partials/admin-sidebar-left.phtml') ?>
 
         <main id="tiger-main" class="tiger-content" role="main">
+<?php if (!empty($this->setPasswordForm)): ?>
+            <?= $this->render('_partials/set-password-prompt.phtml') ?>
+<?php endif; ?>
             <?= $this->layout()->content ?>
         </main>
 
@@ -163,6 +166,10 @@ $_dtLang = [
 <!-- Per-user drag-to-reorder for the admin sidebar (SortableJS, vendored). -->
 <script src="<?= $this->asset($this->themeAssets . '/js/vendor/Sortable.min.js') ?>"></script>
 <script src="<?= $this->asset($this->themeAssets . '/js/tiger.admin-nav.js') ?>" defer></script>
+<?php if (!empty($this->setPasswordForm)): ?>
+<!-- "Set a password" prompt for a signed-in user with none (TIGER-573). -->
+<script src="<?= $this->asset($this->themeAssets . '/js/tiger.set-password.js') ?>" defer></script>
+<?php endif; ?>
 <!-- Reusable "choose media" modal (TigerMediaPicker + the mediaField() helper). -->
 <script src="<?= $this->asset($this->themeAssets . '/js/tiger.media-picker.js') ?>" defer></script>
 <?php if ($_hasAgent): ?>

@@ -157,4 +157,9 @@ return [
     'profile.js.cropper_failed' => 'Could not start the cropper: %s',
     'profile.nav.label' => 'Profile',
     'profile.nav.org' => 'My Organization',
+    'profile.prompt.title' => 'Set a password',
+    'profile.prompt.body'  => 'Your account doesn’t have a password yet. Set one so you can sign in again after this session ends.',
+    'profile.prompt.save'  => 'Set password',
+    'profile.prompt.later' => 'Not now',
+    'profile.prompt.done'  => 'Password set. You can now sign in with your email or username and this password.',
 ];

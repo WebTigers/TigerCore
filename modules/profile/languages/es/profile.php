@@ -158,4 +158,9 @@ return [
     'profile.js.cropper_failed' => 'No se pudo iniciar el recortador: %s',
     'profile.nav.label' => 'Perfil',
     'profile.nav.org' => 'Mi organización',
+    'profile.prompt.title' => 'Crea una contraseña',
+    'profile.prompt.body'  => 'Tu cuenta todavía no tiene contraseña. Crea una para poder volver a iniciar sesión cuando termine esta sesión.',
+    'profile.prompt.save'  => 'Guardar contraseña',
+    'profile.prompt.later' => 'Ahora no',
+    'profile.prompt.done'  => 'Contraseña guardada. Ya puedes iniciar sesión con tu correo o nombre de usuario y esta contraseña.',
 ];

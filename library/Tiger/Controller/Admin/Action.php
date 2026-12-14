@@ -33,5 +33,24 @@ abstract class Tiger_Controller_Admin_Action extends Tiger_Controller_Action
         parent::init();
         $this->_helper->layout()->setLayout('admin');
         Tiger_I18n_Overrides::refold(Tiger_I18n_Overrides::adminOrgId());
+        $this->_passwordPrompt();
+    }
+
+    /**
+     * A signed-in user with no password (a guest checkout, a magic link, an emailed code) is asked to set
+     * one in the shell (TIGER-573). The layout renders the prompt only when `setPasswordForm` is set; the
+     * form supplies its CSRF token, and the save is Profile_Service_Security::changePassword.
+     *
+     * @return void
+     */
+    protected function _passwordPrompt()
+    {
+        $this->view->setPasswordForm = null;
+        if (!class_exists('Profile_Form_Password') || !Tiger_Auth_PasswordPrompt::needed()) { return; }
+        try {
+            $this->view->setPasswordForm = new Profile_Form_Password();
+        } catch (Throwable $e) {
+            $this->view->setPasswordForm = null;   // the prompt is a nudge; never break the page for it
+        }
     }
 }
