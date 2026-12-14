@@ -45,6 +45,7 @@ abstract class Tiger_Controller_Admin_Action extends Tiger_Controller_Action
      */
     protected function _passwordPrompt()
     {
+        if (!$this->view) { return; }   // no view (a JSON-only dispatch, or a test without one)
         $this->view->setPasswordForm = null;
         if (!class_exists('Profile_Form_Password') || !Tiger_Auth_PasswordPrompt::needed()) { return; }
         try {
