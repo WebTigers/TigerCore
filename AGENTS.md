@@ -48,6 +48,9 @@ for how to spot it and what to do.
 `GET /api/openapi` is your catalog — every call your account may make, each marked read or write — and
 `GET /api/guide` explains the message format, minting a Bearer token, and how to reach TigerForge/Scout.
 Every admin page links both in its `<head>` (`rel="service-desc"` / `rel="service-doc"`).
+`GET /api/docs` lists the platform docs (this file, ARCHITECTURE.md, CAPABILITIES.md …) and each active
+module's AGENTS.md, readable at `/api/docs/<NAME>.md`, plus where Tiger lives on the web (docs sites, every
+public GitHub repo). The list is `core/docs/agent-docs.json`; a new root doc must be added there.
 
 **If you're an AI agent working *through* Tiger** (the in-app aside, or an external MCP client), read
 [TIGERAGENT.md](TIGERAGENT.md) — it's what you are: the Scout read tools (inventory / tree / file / grep /

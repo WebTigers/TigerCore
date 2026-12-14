@@ -67,6 +67,18 @@ class Seo_LlmsController extends Zend_Controller_Action
             $lines[] = '## API';
             $lines[] = '- [API guide](' . $base . '/api/guide): How an AI agent signs in and drives this site through /api.';
             $lines[] = '- [API catalog](' . $base . '/api/openapi): OpenAPI 3, listing the calls the signed-in caller may make.';
+            $lines[] = '- [Platform docs](' . $base . '/api/docs): How Tiger is built — the platform docs and each active module\'s guide (signed in).';
+            // Where Tiger lives on the web (TIGER-575) — public docs and source, from core/docs/agent-docs.json.
+            if (class_exists('Tiger_Api_Docs')) {
+                foreach ((array) Tiger_Api_Docs::manifest()['web'] as $w) {
+                    $lines[] = '- [' . self::_clean((string) $w['title']) . '](' . $w['url'] . '): ' . self::_clean((string) $w['about']);
+                }
+                $gh = Tiger_Api_Docs::github();
+                if ($gh['org'] !== '') {
+                    $lines[] = '- [Tiger source on GitHub](' . $gh['org'] . '): Every public Tiger repository (list as JSON: '
+                             . $gh['all_public_repos'] . ').';
+                }
+            }
         }
 
         // TigerDocs ships its OWN richer /docs/llms.txt — point at it instead of listing every page.

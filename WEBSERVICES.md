@@ -316,6 +316,13 @@ property most OpenAPI setups don't have.
   thereafter), and how TigerForge/Scout are reached. An `/api` call that names no service, or a method
   that doesn't exist, returns `data.catalog` (and, for a bad method, `data.available` — that service's
   methods the caller may call).
+- **How an agent learns how Tiger is built (TIGER-575).** `GET /api/docs` (same gate as the catalog) is a
+  JSON index of the platform docs, each active module's AGENTS.md, the reading order, the docs sites and the
+  public GitHub repos (with `api.github.com/orgs/WebTigers/repos` for the always-current list); each doc is
+  at `/api/docs/<NAME>.md`. Only names in `core/docs/agent-docs.json` are served (`Tiger_Api_Docs::path`);
+  a unit test fails when a root doc is neither listed nor excluded. The guide (§6–7), the api-catalog linkset
+  (`service-doc` + `related`), the OpenAPI `externalDocs`, `/llms.txt` and the MCP `initialize` instructions
+  all point there; the platform docs also link to their GitHub copy at this release's tag.
 - **UI — opt-in, NOT bundled.** Swagger UI's ~MB of assets do **not** ship with base Tiger — a true
   SaaS concern, not a shared-host one. Point *any* Swagger UI at `/api/openapi`, or install it as
   an add-on. Base Tiger ships only the spec endpoint.
