@@ -61,6 +61,11 @@ namespace Tiger\Tests\Unit\Service {
             $r = (new \ServiceProbe(['action' => 'doesNotExist']))->getResponse();
             $this->assertSame(0, $r->result);
             $this->assertSame('core.api.error.invalid_action', $r->messages[0]->message);
+            // TIGER-574: the error points at the catalog and lists the callable methods (ACL-filtered, so with
+            // no ACL to ask here it lists none — it never reveals what the caller couldn't call anyway).
+            $this->assertSame('/api/openapi', $r->data['catalog']);
+            $this->assertIsArray($r->data['available']);
+            $this->assertNotContains('_decodeB64', $r->data['available']);
         }
 
         #[Test]

@@ -150,7 +150,10 @@ abstract class Tiger_Service_Service
         if ($action === '' || $action[0] === '_'
             || !method_exists($this, $action) || !is_callable([$this, $action])
             || self::isApiExcluded(new ReflectionMethod($this, $action))) {
-            $this->_error('core.api.error.invalid_action');
+            // Tell the caller what IS here — only the methods its own role may call, so this reveals
+            // nothing the catalog (GET /api/openapi) wouldn't. An agent recovers in one call, not four.
+            $this->_error('core.api.error.invalid_action',
+                ['available' => $this->_availableActions(), 'catalog' => '/api/openapi']);
             return;
         }
 
@@ -177,6 +180,34 @@ abstract class Tiger_Service_Service
         $this->_response->data       = $data;
         $this->_response->redirect   = $redirect;
         $this->_response->messages[] = new Tiger_Model_MessageObject($message, 'success');
+    }
+
+    /**
+     * The `/api` operations of this service the CALLER may call: public, non-static, non-`_` methods declared
+     * below Tiger_Service_Service, not `@apiExclude`, and allowed by the ACL for the caller's role. Sorted.
+     *
+     * @return string[]
+     */
+    protected function _availableActions()
+    {
+        $out = [];
+        try {
+            foreach ((new ReflectionClass($this))->getMethods(ReflectionMethod::IS_PUBLIC) as $m) {
+                $name = $m->getName();
+                if ($m->isStatic() || $name === '' || $name[0] === '_'
+                    || $m->getDeclaringClass()->getName() === self::class
+                    || $m->isConstructor() || self::isApiExcluded($m)) {
+                    continue;
+                }
+                if ($this->_isAllowed($name)) {
+                    $out[] = $name;
+                }
+            }
+        } catch (Throwable $e) {
+            return [];
+        }
+        sort($out);
+        return $out;
     }
 
     protected function _error($message = 'core.api.error.general', $data = null)

@@ -414,8 +414,9 @@ OAuth client for remote servers that require it, and per-tool (not per-connectio
 **Still open:**
 - **Structured results.** Return `/api` `data` as JSON-in-text (simple, works everywhere) vs MCP structured
   content / an output schema (richer, newer). Start with text?
-- **Discovery signal.** Advertise the server via `/.well-known` / `llms.txt` so an AI *finds* the Tiger MCP
-  endpoint (ties to the AI-discoverability plan) — in v1 or later?
+- **Discovery signal — partly settled (TIGER-574).** `/.well-known/api-catalog`, `/llms.txt`, the admin
+  `<head>` and `GET /api/guide` now lead an agent to the `/api` catalog, and the guide states whether `/mcp`
+  is on. A dedicated MCP well-known entry (`/.well-known/mcp`) is still open.
 
 ---
 

@@ -52,24 +52,93 @@ class ApiController extends Zend_Controller_Action
 
     /**
      * GET /api/openapi — the self-describing OpenAPI 3 catalog of the `/api` surface, generated from
-     * the live services (`Tiger_OpenApi_Generator`). No route needed: the default `:controller/:action`
-     * route dispatches it here. See WEBSERVICES.md §9.
+     * the live services (`Tiger_OpenApi_Generator`) and CLIPPED TO THE CALLER: it lists exactly the
+     * operations the caller's role may call, each marked read or write (`x-tiger-read-only`) with the
+     * message to send (`x-tiger-message`). Discovery equals authorization. No route needed: the default
+     * `:controller/:action` route dispatches it here. See WEBSERVICES.md §9.
      *
-     * OPT-IN: 404 unless `tiger.api.discovery` is enabled — a shared-host CMS install shouldn't
-     * publish its API surface; a SaaS building a public API turns it on. The Swagger UI that renders
-     * this is a separate, unbundled add-on (not shipped with base Tiger).
+     * Who gets it (TIGER-574):
+     *   - a SIGNED-IN caller — a session, or `Authorization: Bearer <token>` — always: an agent that is
+     *     logged in can read its own catalog without anyone switching discovery on;
+     *   - a guest only when `tiger.api.discovery` is enabled (a SaaS publishing a public API), and then
+     *     only the guest-allowed operations. Otherwise 404 — a CMS install doesn't advertise its surface.
+     *
+     * The Swagger UI that renders this is a separate, unbundled add-on (not shipped with base Tiger).
      *
      * @return void
      */
     public function openapiAction()
     {
-        if (!$this->_discoveryEnabled()) {
+        $identity = Tiger_Ajax_ServiceFactory::requestIdentity($this->getRequest());
+        $role     = ($identity && isset($identity->role) && (string) $identity->role !== '') ? (string) $identity->role : 'guest';
+        if ($role === 'guest' && !$this->_discoveryEnabled()) {
             $this->getResponse()->setHttpResponseCode(404);
             return;
         }
         $gen = new Tiger_OpenApi_Generator($this->_openapiInfo());
-        $this->getResponse()->setHttpResponseCode(200);
-        echo json_encode($gen->generate($gen->discover($gen->moduleServiceDirs())), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $doc = $gen->forRole($gen->generate($gen->discover($gen->moduleServiceDirs())), $role);
+        $doc['components']['securitySchemes'] = [
+            'bearer'  => ['type' => 'http', 'scheme' => 'bearer',
+                          'description' => 'A personal access token (`tgr_…`). Stateless and CSRF-exempt.'],
+            'session' => ['type' => 'apiKey', 'in' => 'cookie', 'name' => 'PHPSESSID',
+                          'description' => 'A signed-in browser session. Writes validated by a form also need that form\'s `_csrf`.'],
+        ];
+        $doc['security'] = [['bearer' => []], ['session' => []]];
+        $this->getResponse()
+            ->setHttpResponseCode(200)
+            ->setHeader('Content-Type', 'application/openapi+json; charset=utf-8', true)
+            ->setHeader('Cache-Control', 'private, no-store', true)
+            ->setHeader('Vary', 'Authorization, Cookie', true);
+        echo json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * GET /api/guide — how an AI agent drives this site (`core/docs/api-guide.md`, markdown): discovery,
+     * the message format, auth (mint a Bearer token; CSRF only on the session path), and how to reach
+     * TigerForge/Scout. Appends this site's live status — whether MCP and the in-app agent are switched on
+     * — so the agent knows which path is open. Public, like the description it points to: it holds no
+     * operations, only how to ask for them.
+     *
+     * @return void
+     */
+    public function guideAction()
+    {
+        $file = TIGER_CORE_PATH . '/core/docs/api-guide.md';
+        $text = is_file($file) ? (string) file_get_contents($file) : '';
+        $mcp  = false;
+        $ai   = false;
+        try { $mcp = class_exists('Tiger_Mcp') && Tiger_Mcp::isEnabled(); } catch (Throwable $e) {}
+        try { $ai  = class_exists('Tiger_Agent') && Tiger_Agent::isConnected(); } catch (Throwable $e) {}
+        $text .= "\n## On this site, right now\n\n"
+               . '- MCP endpoint (`/mcp`): ' . ($mcp ? 'on' : 'off — an admin can switch it on under Admin → Settings → MCP Server') . "\n"
+               . '- In-app AI Agent: ' . ($ai ? 'connected' : 'not connected — needs an AI provider key under Admin → Settings → AI Agent') . "\n"
+               . '- Tiger version: ' . Tiger_Version::VERSION . "\n";
+        $this->getResponse()
+            ->setHttpResponseCode(200)
+            ->setHeader('Content-Type', 'text/markdown; charset=utf-8', true);
+        echo $text;
+    }
+
+    /**
+     * GET /.well-known/api-catalog — RFC 9727: where this site's API description lives, as an RFC 9264
+     * linkset. It names the `/api` endpoint, its OpenAPI description (`service-desc`) and the guide for
+     * driving it (`service-doc`). It reveals no operations — the description itself is clipped to the
+     * caller (openapiAction) — so it is public, and it is how an agent that knows nothing finds the rest.
+     *
+     * @return void
+     */
+    public function catalogAction()
+    {
+        $base = $this->getRequest()->getScheme() . '://' . $this->getRequest()->getHttpHost();
+        $set  = ['linkset' => [[
+            'anchor'       => $base . '/api',
+            'service-desc' => [['href' => $base . '/api/openapi', 'type' => 'application/openapi+json']],
+            'service-doc'  => [['href' => $base . '/api/guide', 'type' => 'text/markdown']],
+        ]]];
+        $this->getResponse()
+            ->setHttpResponseCode(200)
+            ->setHeader('Content-Type', 'application/linkset+json', true);
+        echo json_encode($set, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     /** Opt-in gate — `tiger.api.discovery` (default off). */

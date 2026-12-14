@@ -60,6 +60,15 @@ class Seo_LlmsController extends Zend_Controller_Action
             $lines[] = $line;
         }
 
+        // How an agent drives this site (TIGER-574). Lists no operations — the catalog is clipped to the
+        // signed-in caller — so it is safe on every install; `seo.llms.api = 0` leaves it out.
+        if ((string) self::_config('seo.llms.api', '1') !== '0') {
+            $lines[] = '';
+            $lines[] = '## API';
+            $lines[] = '- [API guide](' . $base . '/api/guide): How an AI agent signs in and drives this site through /api.';
+            $lines[] = '- [API catalog](' . $base . '/api/openapi): OpenAPI 3, listing the calls the signed-in caller may make.';
+        }
+
         // TigerDocs ships its OWN richer /docs/llms.txt — point at it instead of listing every page.
         if (class_exists('Docs_Model_Docs')) {
             $lines[] = '';

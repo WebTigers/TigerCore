@@ -229,11 +229,19 @@ class Tiger_Ajax_ServiceFactory
                 return;
             }
 
-            // Neither named.
+            // Neither named — point the caller at the catalog rather than leaving it to guess.
             $this->_fail('core.api.error.missing_service');
+            $this->_response->data = ['catalog' => '/api/openapi', 'guide' => '/api/guide'];
 
         } catch (Throwable $e) {
             $this->_response->result     = 0;
+            // A message with no method is a caller that doesn't know the API yet: say so plainly (in every
+            // environment) and point it at the catalog, instead of the generic "Something went wrong".
+            if ($e->getMessage() === 'core.api.error.missing_action') {
+                $this->_response->messages[] = new Tiger_Model_MessageObject('core.api.error.missing_action', 'error');
+                $this->_response->data = ['catalog' => '/api/openapi', 'guide' => '/api/guide'];
+                return;
+            }
             $this->_response->messages[] = new Tiger_Model_MessageObject(
                 APPLICATION_ENV !== 'production' ? $e->getMessage() : 'core.api.error.general',
                 'error'
@@ -272,7 +280,23 @@ class Tiger_Ajax_ServiceFactory
             return $this->_identityValue = $this->_identityOverride;
         }
 
-        $token = $this->_bearerToken();
+        return $this->_identityValue = self::requestIdentity($this->_request);
+    }
+
+    /**
+     * Resolve a request's caller the way `/api` does: a valid `Authorization: Bearer <token>` → that token's
+     * identity, made visible through REQUEST-ONLY auth storage (nothing is written to the session) and flagged
+     * stateless/CSRF-exempt; an invalid token → null (guest — a token request never falls back to a session);
+     * no token → the session identity, or null. Shared with `GET /api/openapi`, so the catalog is clipped to
+     * exactly the caller `/api` would see.
+     *
+     * @param  Zend_Controller_Request_Http $request the request
+     * @return object|null                           the identity, or null for a guest
+     */
+    public static function requestIdentity(Zend_Controller_Request_Http $request)
+    {
+        $h     = self::authorizationHeader($request);
+        $token = preg_match('/^\s*Bearer\s+(\S+)/i', $h, $m) ? $m[1] : null;
         if ($token !== null) {
             $identity = (new Tiger_Service_Authentication())->identityFromToken($token);
             if ($identity !== null) {
@@ -284,16 +308,9 @@ class Tiger_Ajax_ServiceFactory
                 $auth->setStorage(new Zend_Auth_Storage_NonPersistent());
                 $auth->getStorage()->write($identity);
             }
-            return $this->_identityValue = $identity;   // null (guest) if the token is invalid
+            return $identity;   // null (guest) if the token is invalid
         }
-        return $this->_identityValue = Zend_Auth::getInstance()->getIdentity();
-    }
-
-    /** The Bearer token from the Authorization header, or null. */
-    protected function _bearerToken()
-    {
-        $h = self::authorizationHeader($this->_request);
-        return preg_match('/^\s*Bearer\s+(\S+)/i', $h, $m) ? $m[1] : null;
+        return Zend_Auth::getInstance()->getIdentity();
     }
 
     /**
