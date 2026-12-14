@@ -299,10 +299,23 @@ property most OpenAPI setups don't have.
 
 ### Serving it
 
-- **Spec — built.** `GET /api/openapi` (core `ApiController::openapiAction`) reflects the
-  **live** services and returns the OpenAPI 3 doc. **Opt-in:** 404 unless `tiger.api.discovery` is
-  enabled — a shared-host CMS install shouldn't publish its API surface; a SaaS building a public API
-  turns it on.
+- **Spec — built, clipped to the caller (TIGER-574).** `GET /api/openapi` (core
+  `ApiController::openapiAction`) reflects the **live** services and returns the OpenAPI 3 doc
+  (`application/openapi+json`), filtered by `Tiger_OpenApi_Generator::forRole()` to exactly what the
+  caller may call. **Any signed-in caller** — a session, or a Bearer token, resolved the same way `/api`
+  resolves it (`Tiger_Ajax_ServiceFactory::requestIdentity`) — gets its own catalog with no switch to
+  flip. A **guest** gets 404 unless `tiger.api.discovery` is enabled (a SaaS publishing a public API),
+  and then only guest-allowed operations. Each operation carries `x-tiger-message`
+  (`{module, service, method}` for the body form) and `x-tiger-read-only` (the dispatcher's own
+  read/write rule, fail-closed).
+- **How an agent finds it.** Every admin page's `<head>` carries RFC 8631 links —
+  `<link rel="service-desc" href="/api/openapi">` and `<link rel="service-doc" href="/api/guide">`;
+  `GET /.well-known/api-catalog` (RFC 9727) is the public linkset naming both; `/llms.txt` lists them
+  (`seo.llms.api = 0` to omit). `GET /api/guide` (`core/docs/api-guide.md` + this site's live MCP /
+  agent status) explains the message format, minting a Bearer token (`tiger/token/create`, CSRF-exempt
+  thereafter), and how TigerForge/Scout are reached. An `/api` call that names no service, or a method
+  that doesn't exist, returns `data.catalog` (and, for a bad method, `data.available` — that service's
+  methods the caller may call).
 - **UI — opt-in, NOT bundled.** Swagger UI's ~MB of assets do **not** ship with base Tiger — a true
   SaaS concern, not a shared-host one. Point *any* Swagger UI at `/api/openapi`, or install it as
   an add-on. Base Tiger ships only the spec endpoint.
@@ -320,7 +333,8 @@ needs it.
    **(Phase 1 — built.)**
 2. **Serve it** — `GET /api/openapi`, opt-in via `tiger.api.discovery`, over the live service
    surface. Swagger UI stays an **unbundled** add-on. **(Phase 2 — built.)**
-3. Role-filter the spec (discovery respects the ACL).
+3. Role-filter the spec (discovery respects the ACL), served to any signed-in caller, with the
+   discovery signals above. **(Built — TIGER-574.)**
 4. Richer `data` typing + versioning.
 
 ## 10. The point

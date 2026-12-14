@@ -44,6 +44,11 @@ for how to spot it and what to do.
 
 ---
 
+**If you're an AI agent driving a running Tiger site** (signed in through a browser or holding a token):
+`GET /api/openapi` is your catalog — every call your account may make, each marked read or write — and
+`GET /api/guide` explains the message format, minting a Bearer token, and how to reach TigerForge/Scout.
+Every admin page links both in its `<head>` (`rel="service-desc"` / `rel="service-doc"`).
+
 **If you're an AI agent working *through* Tiger** (the in-app aside, or an external MCP client), read
 [TIGERAGENT.md](TIGERAGENT.md) — it's what you are: the Scout read tools (inventory / tree / file / grep /
 guide) and the Forge write tiers (`api` / `code` / **`file`** — write a module file in place — / **`module`**

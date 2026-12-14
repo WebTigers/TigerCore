@@ -113,6 +113,53 @@ class Tiger_OpenApi_Generator
     }
 
     /**
+     * Clip a generated document to what ONE role may call — discovery equals authorization (WEBSERVICES.md §9).
+     *
+     * Each operation is kept only when the ACL allows `$role` on the service class + method, the same check
+     * the `/api` dispatcher makes, so the document can never list a call the caller would be refused. Every
+     * kept operation is stamped with two extensions an agent can rely on:
+     *
+     *   - `x-tiger-message` — the `{module, service, method}` to send in the `POST /api` body;
+     *   - `x-tiger-read-only` — true when the method is a read by the dispatcher's own rule
+     *     (`Tiger_Ajax_ServiceFactory::isMutation`, fail-closed: an unknown verb is a write).
+     *
+     * Tags with no remaining operation are dropped.
+     *
+     * @param  array        $doc  a document from generate()
+     * @param  string       $role the caller's role (`guest` for an anonymous caller)
+     * @param  Zend_Acl|null $acl the ACL (default: the registered one); none → nothing is allowed
+     * @return array              the clipped document
+     */
+    public function forRole(array $doc, $role, $acl = null)
+    {
+        if ($acl === null && Zend_Registry::isRegistered('Zend_Acl')) {
+            $acl = Zend_Registry::get('Zend_Acl');
+        }
+        $paths = [];
+        $tags  = [];
+        foreach ((array) ($doc['paths'] ?? []) as $path => $ops) {
+            $parts = explode('/', trim((string) $path, '/'));
+            if (count($parts) !== 4 || $parts[0] !== 'api' || !isset($ops['post'])) {
+                continue;
+            }
+            [, $module, $service, $method] = $parts;
+            $class = Tiger_Service_Locator::className($module, $service);
+            if (!$acl || !$acl->has($class) || !$acl->isAllowed((string) $role, $class, $method)) {
+                continue;
+            }
+            $op = $ops['post'];
+            $op['x-tiger-message']   = ['module' => $module, 'service' => $service, 'method' => $method];
+            $op['x-tiger-read-only'] = !Tiger_Ajax_ServiceFactory::isMutation($method);
+            $paths[$path] = ['post' => $op];
+            $tags[$module] = true;
+        }
+        $doc['paths'] = $paths;
+        $doc['tags']  = array_values(array_filter((array) ($doc['tags'] ?? []),
+            static fn($t) => isset($tags[$t['name'] ?? ''])));
+        return $doc;
+    }
+
+    /**
      * Request (input) JSON Schemas keyed by `<module>/<service>/<method>` — the same Form-derived schemas
      * `generate()` puts in each operation's `requestBody`, extracted for reuse (e.g. MCP `tools/list`
      * `inputSchema`). A method with an `@apiRequest <FormClass>` gets a typed object schema; a form-less

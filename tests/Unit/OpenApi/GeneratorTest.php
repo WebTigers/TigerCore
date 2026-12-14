@@ -260,6 +260,32 @@ namespace Tiger\Tests\Unit\OpenApi {
         }
 
         #[Test]
+        public function for_role_lists_only_what_the_role_may_call_and_marks_reads(): void
+        {
+            // TIGER-574: GET /api/openapi is clipped to the caller — discovery equals authorization.
+            $acl = new \Zend_Acl();
+            $acl->addRole('guest')->addRole('admin', 'guest');
+            $acl->addResource('Openapifix_Service_Widget');
+            $acl->allow('guest', 'Openapifix_Service_Widget', 'plainlist');
+            $acl->allow('admin', 'Openapifix_Service_Widget', 'create');
+
+            $doc = $this->gen->generate(['Openapifix_Service_Widget', 'Openapifix_Service_Declared']);
+
+            $guest = $this->gen->forRole($doc, 'guest', $acl);
+            $this->assertSame(['/api/openapifix/widget/plainlist'], array_keys($guest['paths']),
+                'a guest sees only its own call; a resource with no ACL entry is never listed');
+
+            $admin = $this->gen->forRole($doc, 'admin', $acl);
+            $this->assertArrayHasKey('/api/openapifix/widget/create', $admin['paths']);
+            $create = $admin['paths']['/api/openapifix/widget/create']['post'];
+            $this->assertSame(['module' => 'openapifix', 'service' => 'widget', 'method' => 'create'], $create['x-tiger-message']);
+            $this->assertFalse($create['x-tiger-read-only'], 'create is a write');
+            $this->assertArrayHasKey('x-tiger-read-only', $admin['paths']['/api/openapifix/widget/plainlist']['post']);
+
+            $this->assertSame([['name' => 'openapifix']], $guest['tags']);
+        }
+
+        #[Test]
         public function a_service_becomes_operations_tagged_by_module(): void
         {
             $doc = $this->gen->generate(['Openapifix_Service_Widget']);

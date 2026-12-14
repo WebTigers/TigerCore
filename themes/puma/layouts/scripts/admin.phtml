@@ -55,6 +55,9 @@ $_dtLang = [
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- For an AI agent on this page (RFC 8631): the caller-clipped OpenAPI catalog of /api, and how to drive it. -->
+    <link rel="service-desc" href="/api/openapi" type="application/openapi+json">
+    <link rel="service-doc" href="/api/guide" type="text/markdown">
     <title><?= $this->escape($this->title ?? $this->t('theme.admin.title')) ?></title>
 
     <!-- No-FOUC theme resolver: MUST run before the stylesheets below paint. -->
