@@ -14,6 +14,8 @@ return [
     'core.api.error.general'         => 'Something went wrong. Please try again.',
     'core.api.error.form'            => 'Please correct the highlighted fields.',
     'core.api.error.csrf'            => 'Oops — your security token expired. Please refresh the page to continue. (They time out on purpose; blame the security gremlins.)',
+    'core.api.error.csrf_mismatch'     => 'This security token belongs to a different form. Please refresh the page to continue.',
+    'core.csrf.error.operation'        => 'Name the operation as module/service/method, e.g. cms/page/save.',
     'core.api.error.invalid_action'  => 'That action is not available.',
     'core.api.error.not_allowed'     => "You don't have permission to do that.",
     'core.api.error.method_not_allowed' => 'That action must be sent as a POST request.',

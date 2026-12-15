@@ -6,6 +6,26 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.79.0] — 2026-12-15
+
+### Added — orienting an agent (TIGER-578, TIGER-580)
+- **`system/overview/get`** (admin+, read-only) — the first call for an agent on a site it doesn't know: site name
+  and host, Tiger version, active theme, locales, page/menu/media counts in the caller's org scope, and whether MCP
+  and the in-app agent are on. Modules add sections through the new **`Tiger_Overview`** registry; ComingSoon 1.5.0
+  adds `holding_page`, so the overview says whether visitors see the site or the holding page. New model finders
+  `Tiger_Model_Page::countByStatus()`, `Tiger_Model_Menu::countLive()`, `Tiger_Model_Media::countByKind()`.
+- **`tiger/csrf/get`** with `operation=<module/service/method>` — returns the `_csrf` token of the form that
+  operation validates (its `@apiRequest`), armed in the session as rendering the form would. Only for an operation
+  the caller may call; a Bearer caller is told none is needed. New `Tiger_OpenApi_Generator::requestForm()`.
+- `/api/guide` says to call the overview first, and explains CSRF tokens accurately: one per form, **reusable**
+  until it times out — not single-use.
+
+### Changed
+- **A refused CSRF token says which problem it was.** The session held no token for that form (`core.api.error.csrf`,
+  as before) or the caller sent a different form's token (new `core.api.error.csrf_mismatch` — it used to say
+  "expired" too). The response carries `data.csrf` = `{reason: missing|mismatch, form, get}` so an agent knows where
+  to get the right token.
+
 ## [1.78.1] — 2026-12-14
 
 ### Fixed

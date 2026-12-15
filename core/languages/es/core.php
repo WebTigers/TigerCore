@@ -10,6 +10,8 @@ return [
     'core.api.error.general'         => 'Algo salió mal. Inténtalo de nuevo.',
     'core.api.error.form'            => 'Corrige los campos resaltados.',
     'core.api.error.csrf'            => 'Vaya — tu token de seguridad caducó. Actualiza la página para continuar. (Caducan a propósito; culpa a los duendes de la seguridad.)',
+    'core.api.error.csrf_mismatch'     => 'Este token de seguridad pertenece a otro formulario. Actualiza la página para continuar.',
+    'core.csrf.error.operation'        => 'Indica la operación como módulo/servicio/método, p. ej. cms/page/save.',
     'core.api.error.invalid_action'  => 'Esa acción no está disponible.',
     'core.api.error.not_allowed'     => 'No tienes permiso para hacer eso.',
     'core.api.error.method_not_allowed' => 'Esa acción debe enviarse como una solicitud POST.',

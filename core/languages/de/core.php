@@ -10,6 +10,8 @@ return [
     'core.api.error.general'         => 'Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.',
     'core.api.error.form'            => 'Bitte korrigieren Sie die markierten Felder.',
     'core.api.error.csrf'            => 'Hoppla — Ihr Sicherheitstoken ist abgelaufen. Bitte laden Sie die Seite neu, um fortzufahren. (Sie laufen absichtlich ab; schieben Sie es auf die Sicherheitsgremlins.)',
+    'core.api.error.csrf_mismatch'     => 'Dieses Sicherheitstoken gehört zu einem anderen Formular. Bitte laden Sie die Seite neu, um fortzufahren.',
+    'core.csrf.error.operation'        => 'Geben Sie die Operation als Modul/Dienst/Methode an, z. B. cms/page/save.',
     'core.api.error.invalid_action'  => 'Diese Aktion ist nicht verfügbar.',
     'core.api.error.not_allowed'     => 'Sie haben keine Berechtigung dafür.',
     'core.api.error.method_not_allowed' => 'Diese Aktion muss als POST-Anfrage gesendet werden.',

@@ -225,8 +225,31 @@ abstract class Tiger_Service_Service
         // A CSRF failure isn't a "fix this field" error — the token is a hidden element, it times out
         // per page render, and the only cure is a refresh (common after a long edit or an OAuth
         // round-trip). Say that plainly (with a wink) instead of pointing at a field the user can't see.
+        //
+        // Two different failures, told apart (TIGER-580): the session holds NO token for this form (it timed
+        // out, or was never issued — "expired" is the honest word), or it holds one and the caller sent a
+        // different value — usually another form's token. The second used to be reported as "expired" too,
+        // which sent an agent looking for a timeout when it had the wrong token. `data.csrf` tells an agent
+        // where to get the right one; a person still just refreshes the page.
         if (isset($errors['_csrf'])) {
-            $this->_response->messages[] = new Tiger_Model_MessageObject('core.api.error.csrf', 'error');
+            $issued = false;
+            $el = $form->getElement('_csrf');
+            if ($el instanceof Zend_Form_Element_Hash) {
+                try {
+                    $hash = $el->getSession()->hash ?? null;
+                    $issued = is_string($hash) && $hash !== '';
+                } catch (Throwable $e) {
+                    $issued = false;
+                }
+            }
+            $this->_response->messages[] = new Tiger_Model_MessageObject(
+                $issued ? 'core.api.error.csrf_mismatch' : 'core.api.error.csrf', 'error'
+            );
+            $this->_response->data = ['csrf' => [
+                'reason' => $issued ? 'mismatch' : 'missing',
+                'form'   => get_class($form),
+                'get'    => 'tiger/csrf/get with operation=<module/service/method>',
+            ]];
             return;
         }
 
