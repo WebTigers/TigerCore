@@ -43,7 +43,7 @@
 
     "start_skill": {
         "name":        "tiger-authoring",
-        "about":       "Install before working on a Tiger site: how to recognise Tiger, read the guide, get a token, which other skill fits which job, and which calls need a person's OK first.",
+        "about":       "It covers how to recognise Tiger, read the site's guide, get a token, pick the right Tiger skill for the job, and know which calls need a person's OK first.",
         "url":         "https://github.com/WebTigers/Skills/tree/main/skills/tiger-authoring",
         "raw":         "https://raw.githubusercontent.com/WebTigers/Skills/main/skills/tiger-authoring/SKILL.md",
         "marketplace": "https://raw.githubusercontent.com/WebTigers/Skills/main/.claude-plugin/marketplace.json"
