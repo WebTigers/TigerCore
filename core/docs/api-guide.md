@@ -73,6 +73,9 @@ POST /api   module=tiger&service=csrf&method=get&operation=cms/page/save
 → data.token   (send it as _csrf)   data.required = false means this write needs none
 ```
 
+`data.required = null` means the method doesn't declare which form it validates, so the site can't tell
+you; use a Bearer token for that call.
+
 The token is **not single-use**: it stays valid for that form, for every write that uses it, until it times
 out (`data.expires_in` seconds) or your session ends. A refused token says which problem it was —
 `data.csrf.reason` is `missing` (none issued for that form in this session, or it timed out) or `mismatch`

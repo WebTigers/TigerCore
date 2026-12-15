@@ -117,6 +117,7 @@ class System_Service_Sites extends Tiger_Service_Service
      *
      * @param  array $params the request payload carrying `_csrf` (the Sites screen's token)
      * @apiRequest none
+     * @apiCsrf System_Form_Site
      * @return void
      */
     public function checkSeats(array $params): void
