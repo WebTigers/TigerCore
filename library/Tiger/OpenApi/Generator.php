@@ -196,13 +196,46 @@ class Tiger_OpenApi_Generator
      */
     public function requestForm($class, $method)
     {
+        $req = $this->requestDeclaration($class, $method);
+        return ($req !== '' && $req !== 'none' && $req !== 'datatable' && class_exists($req)) ? $req : '';
+    }
+
+    /**
+     * The form whose CSRF token a call needs: its `@apiCsrf <FormClass>` when it has one — for a call that
+     * checks a form's token without taking that form's fields (e.g. a button that posts only `_csrf`), so its
+     * `@apiRequest` stays `none` — else its `@apiRequest` form. '' when neither names a form.
+     *
+     * @param  string $class  a service class name
+     * @param  string $method the method name
+     * @return string the form class, or ''
+     */
+    public function csrfForm($class, $method)
+    {
         try {
             if (!$this->_isService($class) || !method_exists($class, $method)) { return ''; }
-            $req = (string) $this->_docblock(new ReflectionMethod($class, $method))['apiRequest'];
+            $csrf = (string) $this->_docblock(new ReflectionMethod($class, $method))['apiCsrf'];
         } catch (Throwable $e) {
             return '';
         }
-        return ($req !== '' && $req !== 'none' && $req !== 'datatable' && class_exists($req)) ? $req : '';
+        return ($csrf !== '' && class_exists($csrf)) ? $csrf : $this->requestForm($class, $method);
+    }
+
+    /**
+     * What a service method's `@apiRequest` says, verbatim: a form class, `none`, `datatable`, or '' when the
+     * method has no `@apiRequest` line (it may still validate a form — the docblock just doesn't say).
+     *
+     * @param  string $class  a service class name
+     * @param  string $method the method name
+     * @return string
+     */
+    public function requestDeclaration($class, $method)
+    {
+        try {
+            if (!$this->_isService($class) || !method_exists($class, $method)) { return ''; }
+            return (string) $this->_docblock(new ReflectionMethod($class, $method))['apiRequest'];
+        } catch (Throwable $e) {
+            return '';
+        }
     }
 
     // ============================================================================= operations
@@ -264,6 +297,8 @@ class Tiger_OpenApi_Generator
      *   @apiRequest <FormClass>   the form's elements (the usual case for a write)
      *   @apiRequest datatable     the DataTables request (draw/start/length/search/order) — a grid source
      *   @apiRequest none          the method takes no parameters
+ *   @apiCsrf <FormClass>      the form whose `_csrf` the call checks, when that isn't its @apiRequest form
+ *                             (a token-only call); read by `tiger/csrf/get`, not part of the body schema
      *   @apiParam <type> <name> [required] [description]
      *                             one parameter; adds to (or overrides) whatever @apiRequest declared.
      *                             <type> is string|integer|number|boolean|array|object, an enum
@@ -486,14 +521,16 @@ class Tiger_OpenApi_Generator
             $desc[] = $lines[$i];
         }
         $apiRequest = '';
+        $apiCsrf    = '';
         $apiParams  = [];
         for (; $i < $n; $i++) {
             $line = trim($lines[$i]);
             if (preg_match('/^@apiRequest\s+(\S+)/', $line, $m)) { $apiRequest = $m[1]; continue; }
+            if (preg_match('/^@apiCsrf\s+(\S+)/', $line, $m))    { $apiCsrf = $m[1]; continue; }
             if (($p = self::parseApiParam($line)) !== null) { $apiParams[] = $p; }
         }
         return ['summary' => implode(' ', $sum), 'description' => trim(implode("\n", $desc)),
-                'apiRequest' => $apiRequest, 'apiParams' => $apiParams];
+                'apiRequest' => $apiRequest, 'apiCsrf' => $apiCsrf, 'apiParams' => $apiParams];
     }
 
     /**

@@ -15,6 +15,32 @@ use Tiger_Service_Service;
 use Zend_Registry;
 use Zend_Session;
 
+/** A stand-in service: a write that doesn't declare its form, a parameterless call, a token-only call. */
+final class Csrfprobe_Service_Probe extends Tiger_Service_Service
+{
+    /**
+     * Validates a form, but the docblock doesn't say which.
+     *
+     * @apiParam string name The name.
+     */
+    public function save(array $params): void { $this->_success(); }
+
+    /**
+     * Takes nothing.
+     *
+     * @apiRequest none
+     */
+    public function ping(array $params): void { $this->_success(); }
+
+    /**
+     * Posts only a token: no body fields, but the token is the SMS settings form's.
+     *
+     * @apiRequest none
+     * @apiCsrf Sms_Form_Settings
+     */
+    public function tokenOnly(array $params): void { $this->_success(); }
+}
+
 /**
  * TIGER-580 — an agent in a browser session asks for the CSRF token a write needs, instead of guessing
  * which screen renders the form; and a refused token says whether it was missing or another form's.
@@ -120,6 +146,30 @@ final class CsrfServiceTest extends IntegrationTestCase
             $res = $this->cookieMode(fn () => $this->csrf($op));
             $this->assertStringContainsString('core.csrf.error.operation', json_encode($res->messages), "'$op'");
         }
+    }
+
+    #[Test]
+    public function an_undeclared_form_is_unknown_not_unneeded(): void
+    {
+        // `/api` resolves csrfprobe/probe to the global name, so the stand-in is aliased there and the ACL
+        // governs that name. loginAs() builds the ACL, so the rule goes in after it.
+        if (!class_exists('Csrfprobe_Service_Probe', false)) { class_alias(Csrfprobe_Service_Probe::class, 'Csrfprobe_Service_Probe'); }
+        $this->loginAs('admin');
+        $acl = Zend_Registry::get('Zend_Acl');
+        if (!$acl->has('Csrfprobe_Service_Probe')) { $acl->addResource('Csrfprobe_Service_Probe'); }
+        $acl->allow('admin', 'Csrfprobe_Service_Probe');
+        [$save, $ping, $only] = $this->cookieMode(fn () => [$this->csrf('csrfprobe/probe/save'), $this->csrf('csrfprobe/probe/ping'), $this->csrf('csrfprobe/probe/tokenOnly')]);
+
+        $this->assertSame(1, (int) $save->result, json_encode($save->messages));
+        $this->assertNull($save->data['required'], 'no @apiRequest form: unknown, never "not required"');
+        $this->assertSame('undeclared', $save->data['reason']);
+        $this->assertArrayNotHasKey('token', $save->data);
+
+        $this->assertFalse($ping->data['required']);
+        $this->assertSame('no_form', $ping->data['reason']);
+
+        $this->assertTrue($only->data['required'], '@apiCsrf names the token form of a call whose body is none');
+        $this->assertSame('Sms_Form_Settings', $only->data['form']);
     }
 
     #[Test]

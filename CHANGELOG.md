@@ -6,6 +6,21 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.79.1] — 2026-12-15
+
+### Fixed
+- `tiger/csrf/get` answered "not required" for a method that validates a form but doesn't name it with
+  `@apiRequest` (found on dev: `desk/portal/submit`). It now answers `required: null`, `reason: undeclared`;
+  `none`/`datatable` methods answer `required: false`, `reason: no_form`. New
+  `Tiger_OpenApi_Generator::requestDeclaration()` (TIGER-580).
+- Two core calls declared `@apiRequest none` but check a form's token (`profile/sms/remove`, `system/sites/checkSeats`),
+  so `tiger/csrf/get` would have said no token was needed.
+
+### Added
+- **`@apiCsrf <FormClass>`** docblock tag: the form whose `_csrf` a call checks when that isn't its `@apiRequest`
+  form (a token-only call). Read by `tiger/csrf/get` through the new `Tiger_OpenApi_Generator::csrfForm()`; not part
+  of the body schema. A unit test now fails when a core method validates a form it doesn't name.
+
 ## [1.79.0] — 2026-12-15
 
 ### Added — orienting an agent (TIGER-578, TIGER-580)

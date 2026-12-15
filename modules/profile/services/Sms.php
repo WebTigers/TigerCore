@@ -283,6 +283,7 @@ class Profile_Service_Sms extends Profile_Service_Base
      *
      * @param  array $params _csrf
      * @apiRequest none
+     * @apiCsrf Profile_Form_Sms
      * @return void
      */
     public function remove(array $params): void

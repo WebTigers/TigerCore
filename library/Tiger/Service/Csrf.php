@@ -11,9 +11,12 @@
  *
  *     module=tiger&service=csrf&method=get&operation=cms/page/save
  *
- * It looks up the form the method declares (`@apiRequest`), arms that form's token in your session exactly as
+ * It looks up the form the method declares (`@apiCsrf`, else `@apiRequest`), arms that form's token in your session exactly as
  * rendering the form would, and returns it. A token is NOT single-use: it stays valid for the form's timeout
  * (Tiger_Form::CSRF_TIMEOUT) within the session, for every write that validates that form.
+ *
+ * `data.required` is true (here is the token), false (this write needs none), or null (the method doesn't
+ * declare its form with `@apiRequest`, so this can't tell — use a Bearer token for that call).
  *
  * It hands out a token only for an operation the caller may call — asking about anything else is answered
  * `not_allowed`, the same as calling it would be — so it grants nothing the caller didn't already have.
@@ -53,14 +56,25 @@ class Tiger_Service_Csrf extends Tiger_Service_Service
         }
 
         $operation = $module . '/' . $service . '/' . $method;
-        $formClass = (new Tiger_OpenApi_Generator())->requestForm($class, $method);
-        $form = null;
-        if ($formClass !== '') {
-            try { $form = new $formClass(); } catch (Throwable $e) { $form = null; }
+        $gen       = new Tiger_OpenApi_Generator();
+        $formClass = $gen->csrfForm($class, $method);
+        $declared  = $gen->requestDeclaration($class, $method);
+        if ($formClass === '' && ($declared === 'none' || $declared === 'datatable')) {
+            // A read or a parameterless call that names no token form: no form, no token.
+            $this->_success(['operation' => $operation, 'required' => false, 'reason' => 'no_form']);
+            return;
         }
+        if ($formClass === '') {
+            // The method doesn't name its form (no `@apiRequest <Form>`), so this can't tell. It may still
+            // validate one, and answering "not required" would send the caller into a refusal — so say
+            // "unknown". The fix is the missing `@apiRequest` in that module; a Bearer token sidesteps it.
+            $this->_success(['operation' => $operation, 'required' => null, 'reason' => 'undeclared']);
+            return;
+        }
+        try { $form = new $formClass(); } catch (Throwable $e) { $form = null; }
         $el = ($form instanceof Zend_Form) ? $form->getElement('_csrf') : null;
         if (!$el instanceof Zend_Form_Element_Hash) {
-            // The method validates no form, or its form carries no token: nothing to send.
+            // Its form carries no token (csrf() off): nothing to send.
             $this->_success(['operation' => $operation, 'required' => false, 'reason' => 'no_form_token']);
             return;
         }
