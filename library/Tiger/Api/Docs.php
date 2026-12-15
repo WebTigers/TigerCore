@@ -35,9 +35,44 @@ class Tiger_Api_Docs
             $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
             $data = is_array($data) ? $data : [];
             self::$_manifest = $data + ['read_first' => [], 'docs' => [], 'excluded' => [], 'source' => '',
-                                        'web' => [], 'github' => []];
+                                        'start_skill' => [], 'web' => [], 'github' => []];
         }
         return self::$_manifest;
+    }
+
+    /**
+     * The Agent Skill an agent should install before working on a Tiger site (TIGER-576). An agent that
+     * can install skills learns the whole sequence before its first call; the guide is the fallback.
+     *
+     * @return array{name:string,about:string,url:string,raw:string,marketplace:string} empty strings when unset
+     */
+    public static function startSkill()
+    {
+        $s   = (array) self::manifest()['start_skill'];
+        $out = [];
+        foreach (['name', 'about', 'url', 'raw', 'marketplace'] as $k) {
+            $out[$k] = (string) ($s[$k] ?? '');
+        }
+        return $out;
+    }
+
+    /**
+     * §0 of /api/guide: install the start skill first ('' when none is configured).
+     *
+     * @return string
+     */
+    public static function startSkillMarkdown()
+    {
+        $s = self::startSkill();
+        if ($s['name'] === '') { return ''; }
+        return "## 0. Install the `" . $s['name'] . "` skill first\n\n"
+             . "If you can install Agent Skills, install **" . $s['name'] . "** before you make a call. " . $s['about'] . "\n\n"
+             . "- Skill: " . $s['url'] . "\n"
+             . "- SKILL.md: " . $s['raw'] . "\n"
+             . "- Marketplace (every Tiger skill): " . $s['marketplace'] . "\n\n"
+             . "In Claude Code: `/plugin marketplace add WebTigers/Skills`, then `/plugin install " . $s['name']
+             . "@webtigers-skills`. Elsewhere, read the SKILL.md above and follow it.\n\n"
+             . "The rest of this guide is for agents that cannot install skills, and is what the skill tells you to read next.\n";
     }
 
     /**
@@ -72,6 +107,7 @@ class Tiger_Api_Docs
             'read_first' => array_map(function ($n) use ($base) { return $base . '/api/docs/' . $n . '.md'; },
                                       array_values(array_filter((array) $m['read_first'],
                                           function ($n) use ($active) { return self::path($n, $active) !== null; }))),
+            'start_skill' => self::startSkill(),
             'api'        => ['guide' => $base . '/api/guide', 'catalog' => $base . '/api/openapi'],
             'platform'   => $platform,
             'modules'    => $modules,

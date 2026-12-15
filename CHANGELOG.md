@@ -6,6 +6,19 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.78.0] — 2026-12-14
+
+### Fixed — agent cold start (TIGER-576)
+- **`/robots.txt` now allows `/api/guide`, `/api/openapi` and `/api/docs`** ahead of `Disallow: /api`. `/llms.txt`
+  sends agents to those three, and an agent that honours robots.txt was declining all of them. Allowing them
+  grants nothing: each endpoint keeps its own sign-in check. New config `tiger.seo.robots.allow[]` (empty = none).
+
+### Added
+- **A skill to install first.** `core/docs/agent-docs.json` names a `start_skill` (`tiger-authoring` in
+  WebTigers/Skills). `/api/guide` opens with a new §0 telling an agent that can install Agent Skills to install it;
+  `/llms.txt`, `/api/docs` (`start_skill`), `/.well-known/api-catalog` and the MCP `initialize` instructions name it too.
+  New `Tiger_Api_Docs::startSkill()` and `startSkillMarkdown()`.
+
 ## [1.77.0] — 2026-12-14
 
 ### Added — how Tiger is built, for agents (TIGER-575)

@@ -116,4 +116,26 @@ final class DocsTest extends TestCase
         $this->assertStringContainsString('https://webtigers.com/docs', $md);
         $this->assertStringContainsString('https://api.github.com/orgs/WebTigers/repos', $md);
     }
+
+    #[Test]
+    public function the_start_skill_is_named_with_https_links_and_heads_the_guide(): void
+    {
+        $s = Tiger_Api_Docs::startSkill();
+        $this->assertSame('tiger-authoring', $s['name']);
+        foreach (['url', 'raw', 'marketplace'] as $k) {
+            $this->assertStringStartsWith('https://', $s[$k], $k);
+        }
+        $this->assertStringEndsWith('/skills/tiger-authoring/SKILL.md', $s['raw']);
+        $this->assertSame($s, Tiger_Api_Docs::index('https://site.test', ['blog'])['start_skill']);
+
+        $md = Tiger_Api_Docs::startSkillMarkdown();
+        $this->assertStringStartsWith('## 0. Install the `tiger-authoring` skill first', $md);
+        $this->assertStringContainsString($s['raw'], $md);
+
+        // The guide marks where §0 goes, above §1.
+        $guide = (string) file_get_contents(TIGER_CORE_PATH . '/core/docs/api-guide.md');
+        $mark  = strpos($guide, '<!-- tiger:start-skill -->');
+        $this->assertNotFalse($mark, 'api-guide.md carries the start-skill marker');
+        $this->assertLessThan(strpos($guide, '## 1.'), $mark);
+    }
 }

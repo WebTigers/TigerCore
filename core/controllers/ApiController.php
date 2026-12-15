@@ -111,6 +111,8 @@ class ApiController extends Zend_Controller_Action
         $ai   = false;
         try { $mcp = class_exists('Tiger_Mcp') && Tiger_Mcp::isEnabled(); } catch (Throwable $e) {}
         try { $ai  = class_exists('Tiger_Agent') && Tiger_Agent::isConnected(); } catch (Throwable $e) {}
+        // §0 — the skill to install first (TIGER-576) — goes where the guide marks it, above §1.
+        $text  = str_replace('<!-- tiger:start-skill -->', Tiger_Api_Docs::startSkillMarkdown(), $text);
         $text .= "\n" . Tiger_Api_Docs::guideMarkdown($this->_base());
         $text .= "\n## On this site, right now\n\n"
                . '- MCP endpoint (`/mcp`): ' . ($mcp ? 'on' : 'off — an admin can switch it on under Admin → Settings → MCP Server') . "\n"
@@ -135,6 +137,10 @@ class ApiController extends Zend_Controller_Action
         $base = $this->_base();
         $docs = [['href' => $base . '/api/guide', 'type' => 'text/markdown'],
                  ['href' => $base . '/api/docs', 'type' => 'application/json']];
+        $skill = Tiger_Api_Docs::startSkill();
+        if ($skill['name'] !== '') {
+            $docs[] = ['href' => $skill['raw'], 'type' => 'text/markdown', 'title' => 'Start here: the ' . $skill['name'] . ' Agent Skill'];
+        }
         foreach ((array) Tiger_Api_Docs::manifest()['web'] as $w) {
             $docs[] = ['href' => (string) $w['url'], 'type' => (string) $w['type'], 'title' => (string) $w['title']];
         }

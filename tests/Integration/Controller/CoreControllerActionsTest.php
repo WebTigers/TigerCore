@@ -171,8 +171,14 @@ final class CoreControllerActionsTest extends ControllerTestCase
         $this->assertNotEmpty(array_filter($hrefs, function ($h) { return substr($h, -9) === '/api/docs'; }), 'the docs index is a service-doc');
         $this->assertNotEmpty($set['related'] ?? []);
 
+        $this->assertContains(\Tiger_Api_Docs::startSkill()['raw'], $hrefs, 'the start skill is a service-doc');
+
         $this->dispatchAction(ApiController::class, 'guide', [], 'GET');
         $this->assertStringContainsString('## 6. How Tiger is built', $this->echoed);
+        $this->assertStringNotContainsString('<!-- tiger:start-skill -->', $this->echoed, 'the marker is replaced');
+        $at0 = strpos($this->echoed, '## 0. Install the `tiger-authoring` skill first');
+        $this->assertNotFalse($at0, 'the guide opens with the skill to install');
+        $this->assertLessThan(strpos($this->echoed, '## 1. Discover'), $at0);
     }
 
     // ===== IndexController ====================================================
