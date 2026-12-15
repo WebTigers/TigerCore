@@ -7,6 +7,8 @@ signs in as. Nothing here gives an agent more than that account has.
 This guide is about *driving* the site. To learn how Tiger itself is built — before you write a module,
 a theme or any code — read the docs in §6; §7 lists where Tiger lives on the web.
 
+<!-- tiger:start-skill -->
+
 ## 1. Discover what you can call
 
 `GET /api/openapi` returns an OpenAPI 3 document listing **every operation your account may call, and

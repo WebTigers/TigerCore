@@ -53,6 +53,9 @@ Free, **BSD-3-Clause**, public. No pro tier, no account, no phone-home, no upsel
 
 - **`/robots.txt` is a route**, generated from config + per-org rules, editable in the admin. Never a
   file in the docroot — on cPanel a real file silently shadows the route (ARCHITECTURE §5).
+  It disallows the app paths (`/admin`, `/auth`, `/api`, …) but **allows the agent-facing ones** —
+  `/api/guide`, `/api/openapi`, `/api/docs` — which `/llms.txt` points agents to; each still does its own
+  sign-in check. `tiger.seo.robots.allow[]` replaces that list; an empty value removes it.
 - **`/sitemap.xml` is a route** — a sitemap index plus paginated children, org- and locale-scoped,
   with `lastmod` from the page rows.
 - **No cron required.** Generated on demand behind a fingerprint-invalidated build cache in `var/`

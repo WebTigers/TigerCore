@@ -133,6 +133,34 @@ final class ControllersTest extends IntegrationTestCase
     }
 
     #[Test]
+    public function robots_allows_the_agent_paths_ahead_of_the_api_disallow(): void
+    {
+        $body  = $this->dispatch(Seo_RobotsController::class, 'txtAction')->getBody();
+        $lines = explode("\n", $body);
+        $api   = array_search('Disallow: /api', $lines, true);
+        $this->assertNotFalse($api, 'the rest of /api stays closed');
+        foreach (['/api/guide', '/api/openapi', '/api/docs'] as $p) {
+            $at = array_search('Allow: ' . $p, $lines, true);
+            $this->assertNotFalse($at, $p . ' is allowed — /llms.txt points agents there');
+            $this->assertLessThan($api, $at, 'Allow precedes Disallow so a first-match parser agrees');
+        }
+    }
+
+    #[Test]
+    public function robots_allow_list_is_configurable_and_can_be_turned_off(): void
+    {
+        $this->config(['seo' => ['robots' => ['allow' => ['/api/guide']]]]);
+        $body = $this->dispatch(Seo_RobotsController::class, 'txtAction')->getBody();
+        $this->assertStringContainsString('Allow: /api/guide', $body);
+        $this->assertStringNotContainsString('Allow: /api/openapi', $body);
+
+        $this->config(['seo' => ['robots' => ['allow' => '']]]);
+        $body = $this->dispatch(Seo_RobotsController::class, 'txtAction')->getBody();
+        $this->assertStringNotContainsString('Allow:', $body);
+        $this->assertStringContainsString('Disallow: /api', $body);
+    }
+
+    #[Test]
     public function robots_honors_a_scalar_disallow_value(): void
     {
         $this->config(['seo' => ['robots' => ['disallow' => '/nope']]]);
@@ -208,6 +236,17 @@ final class ControllersTest extends IntegrationTestCase
         $body = $this->dispatch(Seo_LlmsController::class, 'txtAction')->getBody();
         $this->assertStringContainsString('## For AI agents', $body);
         $this->assertStringContainsString('[Why Acme](https://acme.test/why): The pitch', $body);
+    }
+
+    #[Test]
+    public function llms_api_section_starts_with_the_skill_to_install(): void
+    {
+        $this->config(['site' => ['name' => 'Acme']]);
+        $body  = $this->dispatch(Seo_LlmsController::class, 'txtAction')->getBody();
+        $skill = \Tiger_Api_Docs::startSkill();
+        $at    = strpos($body, '- [Start here: the tiger-authoring Agent Skill](' . $skill['url'] . ')');
+        $this->assertNotFalse($at, 'llms.txt names the start skill');
+        $this->assertLessThan(strpos($body, '- [API guide]'), $at, 'it comes first in ## API');
     }
 
     #[Test]

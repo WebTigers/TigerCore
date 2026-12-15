@@ -65,6 +65,12 @@ class Seo_LlmsController extends Zend_Controller_Action
         if ((string) self::_config('seo.llms.api', '1') !== '0') {
             $lines[] = '';
             $lines[] = '## API';
+            // The skill to install first (TIGER-576): an agent that has it knows the sequence before its first call.
+            $skill = class_exists('Tiger_Api_Docs') ? Tiger_Api_Docs::startSkill() : ['name' => ''];
+            if ($skill['name'] !== '') {
+                $lines[] = '- [Start here: the ' . $skill['name'] . ' Agent Skill](' . $skill['url'] . '): Install it before working on this site. '
+                         . self::_clean($skill['about']);
+            }
             $lines[] = '- [API guide](' . $base . '/api/guide): How an AI agent signs in and drives this site through /api.';
             $lines[] = '- [API catalog](' . $base . '/api/openapi): OpenAPI 3, listing the calls the signed-in caller may make.';
             $lines[] = '- [Platform docs](' . $base . '/api/docs): How Tiger is built — the platform docs and each active module\'s guide (signed in).';

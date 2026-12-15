@@ -110,7 +110,13 @@ class Tiger_Mcp_Server
         if (!empty($web[0]['url'])) {
             $out .= '; guides at ' . $web[0]['url'];
         }
-        return $out . '. Over HTTP with a Bearer token: GET /api/guide and /api/docs.';
+        $out .= '. Over HTTP with a Bearer token: GET /api/guide and /api/docs.';
+        // The skill to install first (TIGER-576) — for a client that can install Agent Skills.
+        $skill = class_exists('Tiger_Api_Docs') ? Tiger_Api_Docs::startSkill() : ['name' => ''];
+        if ($skill['name'] !== '') {
+            $out .= ' If you can install Agent Skills, install ' . $skill['name'] . ' (' . $skill['url'] . ') first.';
+        }
+        return $out;
     }
 
     /** The org's active-skills menu text ('' with no org, no skills, or no skills support). */
