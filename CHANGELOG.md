@@ -6,6 +6,11 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.78.1] — 2026-12-14
+
+### Fixed
+- The start skill's description no longer repeats "install before working" in `/llms.txt` and `/api/guide` §0 (TIGER-576).
+
 ## [1.78.0] — 2026-12-14
 
 ### Fixed — agent cold start (TIGER-576)
