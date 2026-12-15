@@ -160,6 +160,31 @@ class Tiger_Model_Page extends Tiger_Model_Table
     }
 
     /**
+     * How many live rows of a type there are, by status — the site overview's page count (TIGER-578).
+     *
+     * @param  array<int,string>|null $orgIds the org scope (a service's `_orgScope()`), or null for every org
+     * @param  string                 $type   a TYPE_* constant
+     * @return array<string,int> status => count (only statuses that have rows)
+     */
+    public function countByStatus(?array $orgIds, $type = self::TYPE_PAGE)
+    {
+        $db  = $this->getAdapter();
+        $sel = $db->select()
+            ->from($this->_name, ['status', 'c' => new Zend_Db_Expr('COUNT(*)')])
+            ->where('type = ?', (string) $type)
+            ->where('deleted = ?', 0)
+            ->group('status');
+        if ($orgIds !== null) {
+            $sel->where('org_id IN (?)', $orgIds ?: ['']);
+        }
+        $out = [];
+        foreach ($db->fetchAll($sel) as $r) {
+            $out[(string) $r['status']] = (int) $r['c'];
+        }
+        return $out;
+    }
+
+    /**
      * PUBLISHED-page summaries for a pick-list (the home-page selector), bounded in the model — small
      * columns only (never `body`/`meta`), an optional case-insensitive search over title/slug/key, and
      * a hard row cap. Keeps query construction in the model (not the calling service) and keeps a

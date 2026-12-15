@@ -186,6 +186,25 @@ class Tiger_OpenApi_Generator
         return $out;
     }
 
+    /**
+     * The Form class a service method validates, as its `@apiRequest` names it — or '' when the method
+     * names none (or `none` / `datatable`). Used to hand out that form's CSRF token (Tiger_Service_Csrf).
+     *
+     * @param  string $class  a service class name
+     * @param  string $method the method name
+     * @return string the form class, or ''
+     */
+    public function requestForm($class, $method)
+    {
+        try {
+            if (!$this->_isService($class) || !method_exists($class, $method)) { return ''; }
+            $req = (string) $this->_docblock(new ReflectionMethod($class, $method))['apiRequest'];
+        } catch (Throwable $e) {
+            return '';
+        }
+        return ($req !== '' && $req !== 'none' && $req !== 'datatable' && class_exists($req)) ? $req : '';
+    }
+
     // ============================================================================= operations
 
     /** One OpenAPI operation from a reflected service method. */

@@ -220,6 +220,27 @@ class Tiger_Model_Menu extends Tiger_Model_Table
     }
 
     /**
+     * How many database menus (distinct keys) and live items there are — the site overview (TIGER-578).
+     * File menus a theme ships are not counted here; they aren't rows.
+     *
+     * @param  array<int,string>|null $orgIds the org scope (a service's `_orgScope()`), or null for every org
+     * @return array{menus: int, items: int}
+     */
+    public function countLive(?array $orgIds)
+    {
+        $db  = $this->getAdapter();
+        $sel = $db->select()->from($this->_name, [
+            'menus' => new Zend_Db_Expr('COUNT(DISTINCT menu_key)'),
+            'items' => new Zend_Db_Expr('COUNT(*)'),
+        ])->where('deleted = 0');
+        if ($orgIds !== null) {
+            $sel->where('org_id IN (?)', $orgIds ?: ['']);
+        }
+        $r = $db->fetchRow($sel);
+        return ['menus' => (int) ($r['menus'] ?? 0), 'items' => (int) ($r['items'] ?? 0)];
+    }
+
+    /**
      * Every live item for a menu scope, flat + ordered — the admin editor's working set.
      *
      * @param string $menuKey the menu's key

@@ -5,7 +5,7 @@
 > before assuming something isn't built. `@api` = stable to build on; `@internal` = may change.
 > Grouped by **capability** (across layers), not by directory.
 
-**266 classes** across **33 capabilities** · **27 modules**. Full prose: [FEATURES.md](FEATURES.md) (what) · [ARCHITECTURE.md](ARCHITECTURE.md) (why). Not-yet-built: [BACKLOG.md](BACKLOG.md).
+**268 classes** across **33 capabilities** · **27 modules**. Full prose: [FEATURES.md](FEATURES.md) (what) · [ARCHITECTURE.md](ARCHITECTURE.md) (why). Not-yet-built: [BACKLOG.md](BACKLOG.md).
 
 ## Capabilities (`library/Tiger`)
 
@@ -354,6 +354,7 @@
 - **Tiger_Git_WorkingTree** `@api` — one module's git working tree (TIGER-334).  ·  `library/Tiger/Git/WorkingTree.php`
 - **Tiger_Message** `@api` — the platform's way of telling people things (TIGER-114).  ·  `library/Tiger/Message.php`
 - **Tiger_MicroId** `@api` — a compact, human-friendly receipt / order / ticket number from a micro timestamp.  ·  `library/Tiger/MicroId.php`
+- **Tiger_Overview** `@api` — the registry of facts a module adds to the site overview (`system/overview/get`).  ·  `library/Tiger/Overview.php`
 - **Tiger_RateLimit** `@api` — a small fixed-window rate limiter for public endpoints.  ·  `library/Tiger/RateLimit.php`
 - **Tiger_Secret** `@api` — provider-neutral resolution of secrets and sensitive config values.  ·  `library/Tiger/Secret.php`
 - **Tiger_Secret_Adapter_Chain** `@api` — try several backends in order; the first hit wins.  ·  `library/Tiger/Secret/Adapter/Chain.php`
@@ -364,6 +365,7 @@
 - **Tiger_Secret_Adapter_SecretsManager** `@api` — AWS Secrets Manager backend (the rotation-managed sibling of SSM).  ·  `library/Tiger/Secret/Adapter/SecretsManager.php`
 - **Tiger_Secret_Adapter_Ssm** `@api` — AWS Systems Manager Parameter Store (SecureString) backend.  ·  `library/Tiger/Secret/Adapter/Ssm.php`
 - **Tiger_Secret_Writer_Interface** `@api` — the OPTIONAL write side of a secret backend.  ·  `library/Tiger/Secret/Writer/Interface.php`
+- **Tiger_Service_Csrf** `@api` — hands an agent the CSRF token a given `/api` write needs (TIGER-580).  ·  `library/Tiger/Service/Csrf.php`
 - **Tiger_Service_Locator** `@api` — turn the module + service NAMES a caller sends (`/api`, MCP `tools/call`, the agent Forge, the agent/MCP catalog) into the service's REAL class name, whatever the casing (TIGER-…  ·  `library/Tiger/Service/Locator.php`
 - **Tiger_Sms** `@api` — provider-agnostic SMS send, the SMS sibling of Tiger_Mail.  ·  `library/Tiger/Sms.php`
 - **Tiger_Sms_Adapter_Abstract** `@api` — the base every SMS provider adapter extends.  ·  `library/Tiger/Sms/Adapter/Abstract.php`
@@ -401,6 +403,6 @@
 - **SEO** (`seo`, app)  ·  services: Head, Pages, Schema, Social  ·  `modules/seo`
 - **Signup** (`signup`, plugin)  ·  services: Signup  ·  `modules/signup`
 - **SMS** (`sms`, app)  ·  services: Settings  ·  `modules/sms`
-- **System** (`system`, plugin)  ·  services: Acl, Dashboard, Logs, Modules, Nav, Routes, Settings, Sites, Themecontent, Updates  ·  `modules/system`
+- **System** (`system`, plugin)  ·  services: Acl, Dashboard, Logs, Modules, Nav, Overview, Routes, Settings, Sites, Themecontent, Updates  ·  `modules/system`
 - **Translations** (`translations`, app)  ·  services: Translation  ·  `modules/translations`
 

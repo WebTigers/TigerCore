@@ -10,6 +10,8 @@ return [
     'core.api.error.general'         => 'Algo deu errado. Tente novamente.',
     'core.api.error.form'            => 'Corrija os campos destacados.',
     'core.api.error.csrf'            => 'Ops — seu token de segurança expirou. Atualize a página para continuar. (Eles expiram de propósito; culpe os gremlins da segurança.)',
+    'core.api.error.csrf_mismatch'     => 'Este token de segurança pertence a outro formulário. Atualize a página para continuar.',
+    'core.csrf.error.operation'        => 'Informe a operação como módulo/serviço/método, por ex. cms/page/save.',
     'core.api.error.invalid_action'  => 'Essa ação não está disponível.',
     'core.api.error.not_allowed'     => 'Você não tem permissão para fazer isso.',
     'core.api.error.method_not_allowed' => 'Essa ação precisa ser enviada como uma requisição POST.',

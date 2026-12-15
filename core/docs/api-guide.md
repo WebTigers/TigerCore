@@ -23,6 +23,12 @@ Each operation carries:
 
 Read this document once per session instead of guessing method names.
 
+**Then call `system/overview/get` (admin accounts).** One read answers what you'd otherwise piece together
+from several calls: the site's name and host, Tiger version, active theme, languages, how many pages,
+menus and media items there are, whether MCP and the in-app agent are on, and — when the Coming Soon module
+is installed — `holding_page.showing`: whether visitors see the site or the holding page right now.
+`comingsoon/settings/get` returns the holding page's own settings.
+
 ## 2. Make a call
 
 ```
@@ -59,8 +65,19 @@ Then send `Authorization: Bearer tgr_…` on every call. A token call uses no se
 token**. List yours with `tiger/token/all`, revoke with `tiger/token/revoke`.
 
 **With a browser session instead:** a write that validates a form also needs that form's `_csrf` value.
-Each form has its own, minted when the screen that holds the form is rendered, so a token from one screen
-does not work for another form. This is the main reason to use a Bearer token.
+Each form has its own, so a token from one form does not work for another. Ask for the right one instead
+of looking for the screen that renders the form:
+
+```
+POST /api   module=tiger&service=csrf&method=get&operation=cms/page/save
+→ data.token   (send it as _csrf)   data.required = false means this write needs none
+```
+
+The token is **not single-use**: it stays valid for that form, for every write that uses it, until it times
+out (`data.expires_in` seconds) or your session ends. A refused token says which problem it was —
+`data.csrf.reason` is `missing` (none issued for that form in this session, or it timed out) or `mismatch`
+(you sent another form's token). Either way, get a fresh one with `tiger/csrf/get`. A Bearer token avoids
+all of this, which is the main reason to use one.
 
 ## 4. Before you change anything
 

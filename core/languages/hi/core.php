@@ -10,6 +10,8 @@ return [
     'core.api.error.general'         => 'कुछ गड़बड़ हो गई। कृपया फिर से प्रयास करें।',
     'core.api.error.form'            => 'कृपया हाइलाइट किए गए फ़ील्ड ठीक करें।',
     'core.api.error.csrf'            => 'ओह — आपका सुरक्षा टोकन समाप्त हो गया। जारी रखने के लिए कृपया पेज रिफ़्रेश करें। (ये जानबूझकर समाप्त होते हैं; दोष सुरक्षा ग्रेमलिन्स को दें।)',
+    'core.api.error.csrf_mismatch'     => 'यह सुरक्षा टोकन किसी दूसरे फ़ॉर्म का है। जारी रखने के लिए कृपया पेज रिफ़्रेश करें।',
+    'core.csrf.error.operation'        => 'ऑपरेशन को module/service/method के रूप में बताएँ, जैसे cms/page/save।',
     'core.api.error.invalid_action'  => 'वह क्रिया उपलब्ध नहीं है।',
     'core.api.error.not_allowed'     => 'आपके पास ऐसा करने की अनुमति नहीं है।',
     'core.api.error.method_not_allowed' => 'यह क्रिया POST अनुरोध के रूप में भेजी जानी चाहिए।',

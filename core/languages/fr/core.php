@@ -10,6 +10,8 @@ return [
     'core.api.error.general'         => 'Une erreur est survenue. Veuillez réessayer.',
     'core.api.error.form'            => 'Veuillez corriger les champs en surbrillance.',
     'core.api.error.csrf'            => 'Oups — votre jeton de sécurité a expiré. Veuillez actualiser la page pour continuer. (Ils expirent volontairement ; blâmez les gremlins de la sécurité.)',
+    'core.api.error.csrf_mismatch'     => 'Ce jeton de sécurité appartient à un autre formulaire. Veuillez actualiser la page pour continuer.',
+    'core.csrf.error.operation'        => 'Indiquez l’opération sous la forme module/service/méthode, par ex. cms/page/save.',
     'core.api.error.invalid_action'  => 'Cette action n’est pas disponible.',
     'core.api.error.not_allowed'     => 'Vous n’avez pas la permission de faire cela.',
     'core.api.error.method_not_allowed' => 'Cette action doit être envoyée en POST.',

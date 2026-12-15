@@ -246,6 +246,29 @@ class Tiger_Model_Media extends Tiger_Model_Table
     }
 
     /**
+     * How many live media items there are, by kind — the site overview (TIGER-578).
+     *
+     * @param  array<int,string>|null $orgIds the org scope (a service's `_orgScope()`), or null for every org
+     * @return array<string,int> kind => count (only kinds that have rows)
+     */
+    public function countByKind(?array $orgIds)
+    {
+        $db  = $this->getAdapter();
+        $sel = $db->select()
+            ->from($this->_name, ['kind', 'c' => new Zend_Db_Expr('COUNT(*)')])
+            ->where('deleted = ?', 0)
+            ->group('kind');
+        if ($orgIds !== null) {
+            $sel->where('org_id IN (?)', $orgIds ?: ['']);
+        }
+        $out = [];
+        foreach ($db->fetchAll($sel) as $r) {
+            $out[(string) $r['kind']] = (int) $r['c'];
+        }
+        return $out;
+    }
+
+    /**
      * Full-text search of the media library (the seam behind the Tiger_Search "media" provider).
      *
      * MATCH…AGAINST the ft_media index (filename/title/caption/description), with a LIKE fallback for
