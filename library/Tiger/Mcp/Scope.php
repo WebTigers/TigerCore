@@ -45,6 +45,8 @@ class Tiger_Mcp_Scope
         ['key' => 'git',       'module' => 'git',       'default' => true],
         ['key' => 'access',    'module' => 'access',    'default' => false],
         ['key' => 'analytics', 'module' => 'analytics', 'default' => false],
+        ['key' => 'newsletter', 'module' => 'newsletter', 'default' => false],
+        ['key' => 'mailform',  'module' => 'mailform',  'default' => false],
     ];
 
     /** Config filename a module drops in its `configs/` to contribute offers with no code. */

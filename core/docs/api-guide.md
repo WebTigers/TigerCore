@@ -131,6 +131,30 @@ references (`img/hero.jpg` → `media.url`). Each file succeeds or fails on its 
 `__MACOSX/` are skipped, and a zip inside the zip is stored as a file, not unpacked. A zip with too many
 files or too much content is refused whole.
 
+### Public forms — a contact form and an email signup
+
+Two forms are built in, so a site never needs a hand-built mail script. Each is a normal `/api` call that a
+visitor who isn't signed in may make; they are **not** under "form" or "contact" in `/api/openapi`, so look
+for them by these names:
+
+| Form | Call | Fields |
+|---|---|---|
+| **Contact form** (`mailform`) — a visitor's message is emailed to the site owner | `mailform/mailform/send` | `name`, `email`, `message` (required); `subject`, `subscribe=1`, `form` (a label for the inbox) |
+| **Email signup** (`newsletter`) — a double opt-in subscriber | `newsletter/subscribe/subscribe` | `email` (required); `name`, `source` |
+
+- **On a page, use the shortcode:** `[mailform]` and `[newsletter_form]` draw a ready form. A theme with its own
+  markup can post the same field names to `/api` instead.
+- **Who receives a contact message is a site setting, never a field.** An admin sets it with
+  `mailform/mailform/saveSettings` (`recipient`); `getSettings` reads it. Until one is set, `send` refuses and the
+  shortcode draws nothing. The visitor's address becomes the email's Reply-To.
+- **Anti-bot fields:** send `_hp` empty (a filled honeypot is accepted and silently dropped) and, from a rendered
+  form, `_t` = the Unix time it was drawn (a submit under a few seconds later is refused). Omit `_t` when there is
+  no form. Neither call needs a CSRF token; reCAPTCHA applies when the site has it on.
+- **`result: 0` on `send` means the message was not emailed** — show the visitor the message and keep their text.
+  It is still saved in the owner's inbox (`mailform/mailform/datatable`, admin).
+- `/api/openapi` lists these to a guest only when the site has public discovery on; signed in, you see them
+  alongside everything else your account may call.
+
 ## 5. Code, files and themes — TigerForge and Scout
 
 Writing code or module files, and reading the codebase, are **not** `/api` operations. They are the agent
