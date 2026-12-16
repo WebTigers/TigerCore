@@ -230,6 +230,110 @@ final class ZipFolderServiceTest extends IntegrationTestCase
         $this->assertSame('brand/logos', (new Tiger_Model_Media())->findById($id)->folder);
     }
 
+    /** Store a small text item in $folder; returns its id. */
+    private function item(string $name, string $folder): string
+    {
+        ZipProbeService::$upload = ['name' => $name, 'bytes' => $name . ' ' . uniqid('', true)];
+        $res = $this->call('upload', ['folder' => $folder]);
+        $this->assertSame(1, (int) $res->result, json_encode($res->messages));
+        return $res->data['media']['media_id'];
+    }
+
+    private function folderOf(string $id): string
+    {
+        return (string) (new Tiger_Model_Media())->findById($id)->folder;
+    }
+
+    #[Test]
+    public function selected_items_move_together_and_a_bad_id_moves_nothing(): void
+    {
+        $this->asAdmin();
+        $a = $this->item('a.txt', 'inbox');
+        $b = $this->item('b.txt', 'inbox/old');
+        $c = $this->item('c.txt', '');
+
+        $res = $this->call('move', ['media_ids' => [$a, $b], 'folder' => 'archive/2026']);
+        $this->assertSame(1, (int) $res->result, json_encode($res->messages));
+        $this->assertSame(2, $res->data['moved']);
+        $this->assertSame('archive/2026', $this->folderOf($a));
+        $this->assertSame('archive/2026', $this->folderOf($b));
+        $this->assertSame('', $this->folderOf($c));
+
+        $res = $this->call('move', ['media_ids' => [$a, 'no-such-id'], 'folder' => 'elsewhere']);
+        $this->assertStringContainsString('media.error.move_not_found', json_encode($res->messages));
+        $this->assertSame('archive/2026', $this->folderOf($a), 'all or nothing');
+
+        $res = $this->call('move', ['media_ids' => ['static:theme:img/x.png'], 'folder' => 'x']);
+        $this->assertStringContainsString('media.error.move_not_found', json_encode($res->messages));
+
+        $res = $this->call('move', ['media_ids' => [$c, $a], 'folder' => '']);
+        $this->assertSame(1, (int) $res->result);
+        $this->assertSame('', $this->folderOf($a), "'' moves to the root");
+
+        $this->assertStringContainsString('media.error.move_none', json_encode($this->call('move', ['media_ids' => [], 'folder' => 'x'])->messages));
+        $this->assertStringContainsString('media.error.folder', json_encode($this->call('move', ['media_ids' => [$a]])->messages));
+        $this->assertStringContainsString('media.error.folder', json_encode($this->call('move', ['media_ids' => [$a], 'folder' => '../x'])->messages));
+    }
+
+    #[Test]
+    public function a_folder_moves_with_its_subfolders_and_nothing_else(): void
+    {
+        $this->asAdmin();
+        $top   = $this->item('top.txt', 'site');
+        $img   = $this->item('img.txt', 'site/img');
+        $icon  = $this->item('icon.txt', 'site/img/icons');
+        $other = $this->item('other.txt', 'site2');
+
+        $res = $this->call('moveFolder', ['from' => 'site', 'to' => 'assets/web']);
+        $this->assertSame(1, (int) $res->result, json_encode($res->messages));
+        $this->assertSame(3, $res->data['moved']);
+        $this->assertSame('assets/web', $this->folderOf($top));
+        $this->assertSame('assets/web/img', $this->folderOf($img));
+        $this->assertSame('assets/web/img/icons', $this->folderOf($icon));
+        $this->assertSame('site2', $this->folderOf($other), 'a folder that merely starts with the same letters stays');
+
+        $res = $this->call('moveFolder', ['from' => 'assets/web/img', 'to' => '']);
+        $this->assertSame(1, (int) $res->result);
+        $this->assertSame('', $this->folderOf($img), 'moving to the root lifts the contents up');
+        $this->assertSame('icons', $this->folderOf($icon));
+    }
+
+    #[Test]
+    public function a_folder_move_that_cannot_work_changes_nothing(): void
+    {
+        $this->asAdmin();
+        $deep = $this->item('deep.txt', implode('/', array_fill(0, 18, 'd')));
+
+        $res = $this->call('moveFolder', ['from' => 'd', 'to' => 'w/x/y/z']);   // 4 + the 17 beneath 'd' = 21 levels
+        $this->assertStringContainsString('media.error.folder', json_encode($res->messages));
+        $this->assertSame(implode('/', array_fill(0, 18, 'd')), $this->folderOf($deep));
+
+        $this->assertStringContainsString('media.error.folder_same', json_encode($this->call('moveFolder', ['from' => 'd', 'to' => '/d/'])->messages));
+        $this->assertStringContainsString('media.error.folder', json_encode($this->call('moveFolder', ['from' => '', 'to' => 'x'])->messages));
+        $this->assertStringContainsString('media.error.folder', json_encode($this->call('moveFolder', ['from' => 'd'])->messages));
+        $this->assertStringContainsString('media.error.folder_empty', json_encode($this->call('moveFolder', ['from' => 'nowhere', 'to' => 'x'])->messages));
+    }
+
+    #[Test]
+    public function moving_needs_the_media_acl_and_a_session_needs_the_token(): void
+    {
+        $this->asAdmin();
+        $id = $this->item('t.txt', 'a');
+
+        Zend_Registry::getInstance()->offsetUnset('tiger.auth.stateless');
+        $res = $this->call('move', ['media_ids' => [$id], 'folder' => 'b']);
+        $this->assertStringContainsString('core.api.error.csrf', json_encode($res->messages));
+        $res = $this->call('moveFolder', ['from' => 'a', 'to' => 'b']);
+        $this->assertStringContainsString('core.api.error.csrf', json_encode($res->messages));
+        $this->assertSame('a', $this->folderOf($id));
+
+        Zend_Registry::set('tiger.auth.stateless', true);
+        $this->loginAs('user');
+        $res = $this->call('move', ['media_ids' => [$id], 'folder' => 'b']);
+        $this->assertStringContainsString('not_allowed', json_encode($res->messages));
+        $this->assertSame('a', $this->folderOf($id));
+    }
+
     #[Test]
     public function a_session_upload_needs_the_media_csrf_token(): void
     {

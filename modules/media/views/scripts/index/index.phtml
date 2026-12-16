@@ -17,6 +17,18 @@ $this->i18n([
     'copyFailed' => 'media.js.copy_failed',
     'fileDeleted' => 'media.js.file_deleted',
     'mediaUpdated' => 'media.js.media_updated',
+    'folderAll' => 'media.folder.all',
+    'folderRoot' => 'media.folder.root',
+    'folderHome' => 'media.folder.home',
+    'selected' => 'media.js.selected',
+    'moveTitle' => 'media.move.title',
+    'moved' => 'media.js.moved',
+    'folderMoved' => 'media.js.folder_moved',
+    'renameTitle' => 'media.rename.title',
+    'renameField' => 'media.rename.field',
+    'renameHelp' => 'media.rename.help',
+    'renameConfirm' => 'media.action.rename',
+    'selectItem' => 'media.select.item',
     'networkError' => 'media.js.network_error',
 ]);
 ?>
@@ -63,6 +75,12 @@ $this->i18n([
                     <option value="archive"><?= $this->t('media.kind.archive') ?></option>
                 </select>
             </div>
+            <div class="col-auto">
+                <select id="media-folder" class="form-select form-select-sm" title="<?= $this->escape($this->t('media.folder.label')) ?>" aria-label="<?= $this->escape($this->t('media.folder.label')) ?>">
+                    <option value=""><?= $this->t('media.folder.all') ?></option>
+                    <option value="/"><?= $this->t('media.folder.root') ?></option>
+                </select>
+            </div>
 <?php if (!empty($this->mediaSources)): ?>
             <div class="col-auto dropdown" id="media-source-wrap">
                 <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" title="<?= $this->escape($this->t('media.source.filter_title')) ?>">
@@ -94,11 +112,23 @@ $this->i18n([
             </div>
         </div>
     </div>
+    <?php /* Where you are + what you can do with the selection (TIGER-581). */ ?>
+    <div class="card-header bg-transparent d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
+        <nav aria-label="<?= $this->escape($this->t('media.folder.label')) ?>">
+            <ol class="breadcrumb mb-0 small" id="media-crumbs"></ol>
+        </nav>
+        <div class="d-flex align-items-center gap-2">
+            <span class="small text-body-secondary" id="media-selected" hidden></span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="media-move-btn" disabled><i class="fa-solid fa-folder-tree me-2"></i><?= $this->t('media.action.move') ?></button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="media-rename-btn" hidden><i class="fa-solid fa-i-cursor me-2"></i><?= $this->t('media.action.rename_folder') ?></button>
+        </div>
+    </div>
+    <datalist id="media-folder-list"></datalist>
     <div class="card-body">
         <div id="media-list" class="table-responsive">
             <table id="media-table" class="table table-hover align-middle" style="width:100%;">
                 <thead><tr>
-                    <th style="width:200px;" data-orderable="false"><?= $this->t('media.col.thumbnail') ?></th>
+                    <th style="width:230px;" data-orderable="false"><input type="checkbox" class="form-check-input me-3" id="media-select-all" aria-label="<?= $this->escape($this->t('media.select.all')) ?>"><?= $this->t('media.col.thumbnail') ?></th>
                     <th><?= $this->t('media.col.file') ?></th><th><?= $this->t('media.col.type') ?></th><th><?= $this->t('media.col.size') ?></th><th data-orderable="false"><?= $this->t('media.col.dimensions') ?></th><th><?= $this->t('media.col.visibility') ?></th>
                     <th class="text-end" data-orderable="false"><?= $this->t('media.col.actions') ?></th>
                 </tr></thead>
@@ -146,6 +176,10 @@ $this->i18n([
           <div class="form-text"><?= $this->t('media.edit.description_help') ?></div>
           <div class="form-text"><?= $this->t('media.edit.alt_help') ?></div>
         </div>
+        <div class="mb-3">
+          <label class="form-label" for="media-edit-folder"><?= $this->t('media.edit.field.folder') ?></label>
+          <input type="text" class="form-control" id="media-edit-folder" maxlength="255" list="media-folder-list" placeholder="<?= $this->escape($this->t('media.folder.root')) ?>">
+        </div>
         <div class="mb-0">
           <label class="form-label" for="media-edit-vis"><?= $this->t('media.edit.field.visibility') ?></label>
           <select class="form-select" id="media-edit-vis">
@@ -160,6 +194,28 @@ $this->i18n([
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><?= $this->t('media.action.cancel') ?></button>
           <button type="button" class="btn btn-primary" id="media-edit-save"><i class="fa-solid fa-floppy-disk me-2"></i><?= $this->t('media.action.save') ?></button>
         </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Move the selected items to a folder (TIGER-581). -->
+<div class="modal fade" id="media-move-modal" tabindex="-1" aria-hidden="true" aria-labelledby="media-move-title" role="dialog">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="media-move-title"></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?= $this->escape($this->t('media.action.close')) ?>"></button>
+      </div>
+      <div class="modal-body">
+        <div id="media-move-feedback"></div>
+        <label class="form-label" for="media-move-folder"><?= $this->t('media.move.field') ?></label>
+        <input type="text" class="form-control" id="media-move-folder" maxlength="255" list="media-folder-list" placeholder="<?= $this->escape($this->t('media.folder.root')) ?>">
+        <div class="form-text"><?= $this->t('media.move.help') ?></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><?= $this->t('media.action.cancel') ?></button>
+        <button type="button" class="btn btn-primary" id="media-move-save"><i class="fa-solid fa-folder-tree me-2"></i><?= $this->t('media.action.move_confirm') ?></button>
       </div>
     </div>
   </div>

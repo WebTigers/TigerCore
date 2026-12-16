@@ -108,8 +108,14 @@ POST /api   module=media&service=media&method=fetchUrl&url=https://example.com/c
 - Use `media_id` (or `data.media.url`) when you place the image on a page.
 
 **Folders.** `folder=assets/img` on `upload` or `fetchUrl` puts the item in a library folder (default: the
-root). `media/media/update` with `folder` moves an item; `media/media/datatable` with `folder` lists one
-folder (`/` = the root) and always returns `data.folders`, the library's folders with their item counts.
+root). `media/media/datatable` with `folder` lists one folder (`/` = the root) and always returns
+`data.folders`, the library's folders with their item counts. To reorganise:
+
+- `media/media/move` `media_ids[]=…&folder=archive` — move items (up to 500; all or nothing).
+- `media/media/moveFolder` `from=site/img&to=assets/images` — move or rename a folder with everything under
+  it; `to=` (empty) lifts its contents to the root.
+
+A folder is only a label: moving never changes a file's URL, so pages that already use it keep working.
 
 **A whole site's files at once — a zip.** Add `expand=1` to `upload` (a zip file) or `fetchUrl` (a single
 `url` that serves a zip). Every file in the zip is stored the same way, in `<folder>/<its folder in the zip>`:

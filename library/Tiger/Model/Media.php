@@ -305,6 +305,46 @@ class Tiger_Model_Media extends Tiger_Model_Table
     }
 
     /**
+     * Put live items into a folder (a move: only the `folder` label changes; the stored file stays put).
+     *
+     * @param  array<int,string> $ids    media ids — the caller has already checked each is in its scope
+     * @param  string            $folder a normalised folder ('' = root)
+     * @return int how many rows changed
+     */
+    public function moveItems(array $ids, string $folder)
+    {
+        $ids = array_values(array_filter(array_map('strval', $ids), 'strlen'));
+        if (!$ids) { return 0; }
+        $db = $this->getAdapter();
+        return (int) $this->update(
+            ['folder' => $folder],
+            [$db->quoteInto('media_id IN (?)', $ids), $db->quoteInto('deleted = ?', 0)]
+        );
+    }
+
+    /**
+     * Every live item in a folder or any folder beneath it — what moving that folder carries along.
+     *
+     * @param  array<int,string>|null $orgIds the org scope (a service's `_orgScope()`), or null for every org
+     * @param  string                 $folder a normalised, non-root folder
+     * @return array<int,array{media_id:string,folder:string}>
+     */
+    public function folderTree(?array $orgIds, string $folder)
+    {
+        if ($folder === '') { return []; }
+        $db   = $this->getAdapter();
+        $like = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $folder) . '/%';
+        $sel  = $db->select()
+            ->from($this->_name, ['media_id', 'folder'])
+            ->where('deleted = ?', 0)
+            ->where('(' . $db->quoteInto('folder = ?', $folder) . ' OR ' . $db->quoteInto('folder LIKE ?', $like) . ')');
+        if ($orgIds !== null) {
+            $sel->where('org_id IN (?)', $orgIds ?: ['']);
+        }
+        return $db->fetchAll($sel);
+    }
+
+    /**
      * The active media row in an org's library with these exact bytes, or null.
      *
      * Identity is (org, checksum): the same file may legitimately live in two orgs' libraries, so the
