@@ -6,6 +6,28 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.83.0] — 2026-12-16
+
+### Added — a contact form (TIGER-583)
+- **New core module `mailform`**: a public contact form. **`mailform/mailform/send`** (guest) stores the message,
+  then emails it to the site owner with the visitor as Reply-To. The recipient is a per-site setting
+  (`tiger.mailform.recipient`, `saveSettings` / `getSettings`), never a form field — no posted value can choose,
+  add to or copy the recipient, and name/subject are collapsed to one line before reaching a header.
+- Never a silent failure: no recipient → `send` refuses and the `[mailform]` shortcode draws nothing; a failed
+  send → `result=0` and the stored message is marked *Not emailed*.
+- Anti-bot like newsletter/comment: honeypot `_hp` (accepted and dropped), too-fast `_t`, a per-address rate
+  limit, and the reCAPTCHA form element.
+- "Also subscribe me" (`subscribe=1`) hands the address to the newsletter's double opt-in.
+- **Admin › Contact Form**: the recipient setting and an inbox (expand a message, reply, mark handled, delete),
+  with a sidebar badge for new messages. Migration **0070** (`mailform_message`). Six locales.
+- **`Newsletter_Service_Optin`**: the newsletter's store-pending-and-email step, now shared by its own
+  `subscribe` and by mailform (in-process only, not an `/api` operation). Subscribe behaves as before.
+- The MCP scope picker offers `newsletter` and `mailform`.
+
+### Docs
+- `/api/guide` gains **"Public forms"** naming both forms, their calls and fields — agents searching
+  `/api/openapi` for "form" or "contact" found neither.
+
 ## [1.82.0] — 2026-12-16
 
 ### Added — moving files between folders (TIGER-581)

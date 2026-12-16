@@ -62,48 +62,23 @@ class Newsletter_Service_Subscribe extends Tiger_Service_Service
         // this site joins this site's list, not their own org's (TIGER-511). Never '' (the shared tier
         // every org's audience used to read).
         $orgId  = (string) Tiger_Model_Org::siteOrgId();
-        $source = preg_replace('/[^a-z0-9_.\-]/i', '', (string) ($params['source'] ?? 'form')) ?: 'form';
-
-        $model = new Newsletter_Model_Subscriber();
+        $source = (string) ($params['source'] ?? 'form');
+        $optin  = new Newsletter_Service_Optin();
 
         try {
-            $token = $this->_transaction(function () use ($model, $orgId, $email, $name, $source, $ip) {
-                $existing = $model->forEmail($orgId, $email);
-
-                // Never resurrect consent silently: a previously-unsubscribed address goes back to
-                // `pending` and must confirm again. An already-confirmed address is left confirmed
-                // (re-subscribing is a no-op that still returns the same friendly "check your inbox").
-                if ($existing && $existing['status'] === Newsletter_Model_Subscriber::STATUS_CONFIRMED) {
-                    return (string) $existing['token'];
-                }
-
-                $token = Tiger_Uuid::v4();   // opaque handle for the confirm/unsubscribe links
-                $data  = [
-                    'email'          => $email,
-                    'name'           => $name,
-                    'status'         => Newsletter_Model_Subscriber::STATUS_PENDING,
-                    'consent_source' => $source,
-                    'consent_at'     => null,   // consent is recorded at CONFIRM, not here
-                    'token'          => $token,
-                    'source'         => mb_substr((string) $source, 0, 191),
-                    'ip'             => $ip,
-                    'user_agent'     => substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255),
-                    'user_id'        => ($this->_user_id ?? null) ?: null,
-                    'unsubscribed_at'=> null,
-                ];
-
-                if ($existing) {
-                    $model->update($data, $model->getAdapter()->quoteInto('newsletter_subscriber_id = ?', $existing['newsletter_subscriber_id']));
-                } else {
-                    $data['org_id'] = $orgId;
-                    $model->insert($data);
-                }
-                return $token;
+            // The opt-in primitive is shared with other public forms (mailform's "also subscribe me" box);
+            // the anti-bot gates above stay here, with the caller.
+            $req = $this->_transaction(function () use ($optin, $orgId, $email, $name, $source, $ip) {
+                return $optin->request($orgId, $email, $name, $source, [
+                    'ip'         => $ip,
+                    'user_agent' => (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''),
+                    'user_id'    => $this->_user_id ?? null,
+                ]);
             });
 
             // Mail is best-effort I/O AFTER commit — the row exists, so a mail hiccup must never
             // surface as failure (the confirm link can always be re-sent from the admin later).
-            $this->_sendConfirmation($email, $name, $token);
+            $optin->sendConfirmation($email, $name, $req['token']);
 
             $this->_success(['pending' => true], 'newsletter.subscribe.pending');
         } catch (Throwable $e) {
@@ -208,35 +183,6 @@ class Newsletter_Service_Subscribe extends Tiger_Service_Service
     protected function _rateLimited($ip)
     {
         return (string) $ip !== '' && (new Newsletter_Model_Subscriber())->recentCountByIp($ip, self::RATE_WINDOW) >= self::RATE_LIMIT;
-    }
-
-    /**
-     * Email the double-opt-in confirmation link (best-effort — swallows its own send errors, exactly
-     * like the signup verification mail).
-     */
-    protected function _sendConfirmation($email, $name, $token): void
-    {
-        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-        $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
-        $url    = $scheme . '://' . $host . '/newsletter/confirm/token/' . rawurlencode((string) $token);
-
-        try {
-            $subject = $this->_t('newsletter.email.confirm_subject');
-            $intro   = $this->_t('newsletter.email.confirm_intro');
-            $cta     = $this->_t('newsletter.email.confirm_cta');
-            $html    = '<p>' . htmlspecialchars($intro, ENT_QUOTES, 'UTF-8') . '</p>'
-                     . '<p><a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">'
-                     . htmlspecialchars($cta, ENT_QUOTES, 'UTF-8') . '</a></p>';
-
-            (new Tiger_Mail())
-                ->to((string) $email, (string) ($name ?? ''))
-                ->subject($subject)
-                ->html($html)
-                ->text($intro . "\n\n" . $url)
-                ->send();
-        } catch (Throwable $e) {
-            error_log('Tiger newsletter confirmation mail failed: ' . $e->getMessage());
-        }
     }
 
     /** Translate a key: the active locale, else English, else the key itself (never a fatal). */

@@ -29,10 +29,10 @@ contract end-to-end, then the data-backed **Group A**. The rest is parallelizabl
 - [ ] RSS / Atom feed for posts `[new]`
 
 ## Group B — Forms
-- [ ] Mail Form `[new]` — contact/newsletter block → `Tiger_Form` + `/api` + `Tiger_Mail` (replaces SB Forms; **Grey Mist is the first consumer**)
+- [x] Mail Form `[built 1.83.0]` — `modules/mailform`: `[mailform]` shortcode → `Mailform_Service_Mailform::send` + `Tiger_Mail` (TIGER-583)
 - [ ] SMTP config admin screen `[have]` — `Tiger_Mail` SMTP transport exists; needs a Settings UI
 - [ ] Site search block `[have]` — reuse the TigerDocs ⌘K / DataTables patterns
-- [ ] reCAPTCHA in the Mail Form `[have]` — `Tiger_Form_Element_Recaptcha` already exists; just expose it
+- [x] reCAPTCHA in the Mail Form `[built]` — the `recaptcha` element on `Mailform_Form_Send`
 
 ## Group C — Media & galleries
 - [ ] Carousel `[new]` — Bootstrap-native carousel block
@@ -65,7 +65,7 @@ contract end-to-end, then the data-backed **Group A**. The rest is parallelizabl
 ## Group F — Dynamic widgets / sidebar
 - [ ] Recent posts / Tag cloud / Category list `[new]`
 - [ ] Social links `[new]` — privacy-respecting share (no callbacks)
-- [ ] Newsletter signup `[new]` — a Mail Form variant
+- [x] Newsletter signup `[built]` — `modules/newsletter`: `[newsletter_form]`
 - [ ] Language / skin / theme switchers `[have]` — exist; expose as blocks
 
 ## Group G — SEO / head / structured data

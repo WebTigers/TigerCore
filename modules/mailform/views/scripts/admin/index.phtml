@@ -1,0 +1,87 @@
+<?php
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2026 WebTigers. Tiger™ and WebTigers™ are trademarks of WebTigers.
+/**
+ * The contact form inbox + its recipient setting. Rows load from Mailform_Service_Mailform::datatable
+ * over /api; every action is an /api call.
+ */
+$t = fn($k) => $this->t($k);
+$this->i18n([
+    'handled'      => 'mailform.status.handled',
+    'new'          => 'mailform.status.new',
+    'markHandled'  => 'mailform.admin.mark_handled',
+    'markNew'      => 'mailform.admin.mark_new',
+    'delete'       => 'mailform.admin.delete',
+    'deleteTitle'  => 'mailform.admin.delete_title',
+    'deleteBody'   => 'mailform.admin.delete_body',
+    'view'         => 'mailform.admin.view',
+    'sent'         => 'mailform.mail.sent',
+    'failed'       => 'mailform.mail.failed',
+    'pending'      => 'mailform.mail.pending',
+    'subscribed'   => 'mailform.admin.subscribed',
+    'network'      => 'mailform.admin.network',
+    'reply'        => 'mailform.admin.reply',
+]);
+?>
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h1 class="h3 mb-1"><?= $this->escape($t('mailform.nav.label')) ?></h1>
+        <p class="text-body-secondary mb-0"><?= $this->escape($t('mailform.admin.intro')) ?></p>
+    </div>
+    <div class="text-nowrap">
+        <select id="mailform-status" class="form-select form-select-sm d-inline-block w-auto">
+            <option value=""><?= $this->escape($t('mailform.status.all')) ?></option>
+            <?php foreach ($this->statuses as $s): ?>
+                <option value="<?= $this->escape($s) ?>"<?= $s === 'new' ? ' selected' : '' ?>><?= $this->escape($t('mailform.status.' . $s)) ?></option>
+            <?php endforeach; ?>
+        </select>
+    </div>
+</div>
+
+<div id="mailform-feedback"></div>
+<div id="mailform-csrf" hidden><?= $this->csrfForm->getElement('_csrf') ?></div>
+
+<div class="card mb-4">
+    <div class="card-header fw-semibold"><i class="fa-solid fa-inbox me-2"></i><?= $this->escape($t('mailform.admin.recipient')) ?></div>
+    <div class="card-body">
+        <?php if ($this->recipient === ''): ?>
+            <div class="alert alert-warning" role="alert" id="mailform-off"><?= $this->escape($t('mailform.admin.off')) ?></div>
+        <?php endif; ?>
+        <form id="mailform-settings" onsubmit="return false;" novalidate>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-6">
+                    <label class="form-label" for="mailform-recipient"><?= $this->escape($t('mailform.admin.recipient_label')) ?></label>
+                    <input type="email" class="form-control" id="mailform-recipient" name="recipient" autocomplete="off"
+                           value="<?= $this->escape($this->recipient) ?>">
+                    <div class="invalid-feedback"></div>
+                </div>
+                <div class="col-md-auto">
+                    <button type="button" id="mailform-save" class="btn btn-primary">
+                        <i class="fa-solid fa-floppy-disk me-2"></i><?= $this->escape($t('mailform.admin.save')) ?>
+                    </button>
+                </div>
+            </div>
+            <p class="text-body-secondary small mb-0 mt-2"><?= $this->escape($t('mailform.admin.recipient_help')) ?></p>
+            <p class="text-body-secondary small mb-0 mt-1"><?= $this->escape($t('mailform.admin.shortcode_help')) ?> <code>[mailform]</code></p>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <table id="mailform-grid" class="table table-hover w-100">
+            <thead>
+            <tr>
+                <th><?= $this->escape($t('mailform.col.from')) ?></th>
+                <th><?= $this->escape($t('mailform.col.message')) ?></th>
+                <th><?= $this->escape($t('mailform.col.delivery')) ?></th>
+                <th><?= $this->escape($t('mailform.col.date')) ?></th>
+                <th class="text-end"><?= $this->escape($t('mailform.col.actions')) ?></th>
+            </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<?php $this->pageScript('/_modules/mailform/js/mailform.admin.js', ['defer' => true]); ?>

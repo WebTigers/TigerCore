@@ -182,6 +182,15 @@ framework.
   key is public, the secret lives in `local.ini`, disabled installs pass through (keyless dev),
   and a `fail_open` policy governs behavior during a reCAPTCHA outage. Also usable directly in a
   hand-written view via `$this->formRecaptcha()`.
+- **Ready-made public forms.** Two forms ship built, so a site needs no mail script:
+  - **Contact form** (`modules/mailform`, `[mailform]`): emails a visitor's message to the site owner (Reply-To =
+    the visitor) and keeps it in an admin inbox. The recipient is a site setting, never a form field, and the
+    form only appears once one is set.
+  - **Email signup** (`modules/newsletter`, `[newsletter_form]`): double opt-in subscribers, offered to an email
+    tool such as TigerList as an audience.
+
+  Both are guest `/api` calls (`mailform/mailform/send`, `newsletter/subscribe/subscribe`) a theme can post its
+  own markup to, with a honeypot, a too-fast check, a per-address rate limit and reCAPTCHA.
 
 ## Configuration
 
