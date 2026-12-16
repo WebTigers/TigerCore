@@ -1,5 +1,8 @@
 {
     "name": "Contact Form",
     "type": "app",
-    "category": ["marketing"]
+    "category": [
+        "marketing"
+    ],
+    "description": "Ready-made public contact form (mail form): the [mailform] shortcode or a guest POST to mailform/mailform/send stores each message in an admin inbox and emails it to the site's recipient. Honeypot, timing check, rate limit, optional reCAPTCHA and an optional newsletter opt-in. Use this; never build a contact form."
 }

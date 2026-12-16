@@ -90,7 +90,8 @@ consumer shows you the layers a primitive can't. Reference consumers worth knowi
 
 | Doing this? | Read this first |
 |---|---|
-| A public/guest form (signup, contact, anything anonymous) | `modules/signup` — form + `_csrf` + reCAPTCHA + AJAX, end to end |
+| A **contact form** or an **email signup / newsletter form** | **Don't build one.** Use `[mailform]` (`modules/mailform`) or `[newsletter_form]` (`modules/newsletter`) — or post a theme's own markup to their guest endpoints. See `/api/guide` → "Public forms" |
+| Any other public/guest form (anything anonymous) | `modules/signup` — form + `_csrf` + reCAPTCHA + AJAX, end to end |
 | An admin screen | `modules/system` Settings, `Docs_AdminController` ([ADMIN.md](ADMIN.md)) |
 | A data grid | `modules/cms` `PageController` + `Cms_Service_Page::datatable` |
 | An `/api` service | `Cms_Service_Page::save` — the canonical validate→transaction flow |
