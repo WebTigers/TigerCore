@@ -17,27 +17,63 @@ class Media_Service_Media extends Tiger_Service_Service
     /**
      * Receive one uploaded file: validate -> store -> record. Returns the media row.
      *
-     * @param  array $params the upload message ($_FILES carries the file; may set `visibility`)
+     * `folder` puts the item in a library folder (`assets/img`; default the root). With `expand=1` an
+     * uploaded zip is unpacked instead of stored: every file in it goes through the same pipeline and
+     * lands in `<folder>/<its folder in the zip>`, and the reply is `{items: [{path, result, media |
+     * message, existing}]}` — the map from each path in the zip to the library item it became.
+     *
+     * @param  array $params the upload message ($_FILES carries the file)
+     * @apiRequest Media_Form_Upload
      * @apiParam file file required The file to store.
      * @apiParam file thumbnail An optional client-made thumbnail image.
      * @apiParam string(public|private) visibility Who may fetch the file; default public.
+     * @apiParam string folder The library folder to put it in, e.g. `assets/img`; default the root.
+     * @apiParam boolean expand 1 = the file is a zip: unpack it into the library instead of storing it.
      * @return void
      */
     public function upload(array $params): void
     {
         if (!$this->_isAllowed('upload')) { $this->_error('core.api.error.not_allowed'); return; }
+        $form = new Media_Form_Upload();   // writes bytes + a row — CSRF like every media write (TIGER-581)
+        if (!$form->isValid($params)) { $this->_formErrors($form); return; }
+        $folder = Tiger_Model_Media::normalizeFolder($params['folder'] ?? '');
+        if ($folder === null) { $this->_error('media.error.folder'); return; }
 
-        $file = isset($_FILES['file']) ? $_FILES['file'] : null;
-        if (!$file || !is_uploaded_file((string) $file['tmp_name']) || $file['error'] !== UPLOAD_ERR_OK) {
+        $file = $this->_uploadedFile('file');
+        if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
             $this->_error('media.error.upload'); return;
         }
 
-        $thumb = (isset($_FILES['thumbnail']) && is_uploaded_file((string) $_FILES['thumbnail']['tmp_name']))
-            ? (string) $_FILES['thumbnail']['tmp_name'] : null;
+        if ($this->_wantsExpand($params)) {
+            $this->_replyZip($this->_expandZip((string) $file['tmp_name'], $folder, $params));
+            return;
+        }
 
-        $out = $this->_ingest((string) $file['tmp_name'], (string) $file['name'], (int) $file['size'], $params, $thumb);
+        $thumbFile = $this->_uploadedFile('thumbnail');
+        $thumb     = $thumbFile ? (string) $thumbFile['tmp_name'] : null;
+
+        $out = $this->_ingest((string) $file['tmp_name'], (string) $file['name'], (int) $file['size'], $params, $thumb, $folder);
         if (isset($out['error'])) { $this->_error($out['error']); return; }
         $this->_success(['media' => $out['media']], 'media.uploaded');
+    }
+
+    /**
+     * One uploaded file from `$_FILES`, or null (a seam: tests hand in a file PHP didn't receive).
+     *
+     * @param  string $field the multipart field name
+     * @return array|null the `$_FILES` entry, only when PHP really received it as an upload
+     */
+    protected function _uploadedFile(string $field): ?array
+    {
+        $f = $_FILES[$field] ?? null;
+        return (is_array($f) && is_uploaded_file((string) ($f['tmp_name'] ?? ''))) ? $f : null;
+    }
+
+    /** Did the caller ask for a zip to be unpacked? */
+    protected function _wantsExpand(array $params): bool
+    {
+        $v = $params['expand'] ?? '';
+        return $v === true || in_array(strtolower(trim((string) (is_scalar($v) ? $v : ''))), ['1', 'true', 'yes', 'on'], true);
     }
 
     /**
@@ -57,11 +93,16 @@ class Media_Service_Media extends Tiger_Service_Service
      * Send `urls` (up to 10) instead of `url` to fetch several in one call; the reply is then
      * `{items: [{url, result, media | message}]}`, one per URL, in order.
      *
-     * @param  array $params `url` or `urls[]`, optional `visibility`
+     * `folder` puts what is stored in a library folder. With `expand=1` and a single `url` that serves a
+     * zip, the zip is unpacked into the library exactly as `upload` does it (TIGER-581).
+     *
+     * @param  array $params `url` or `urls[]`, optional `visibility`, `folder`, `expand`
      * @apiRequest Media_Form_Fetch
      * @apiParam string url An absolute http(s) URL to download.
      * @apiParam array urls Up to 10 URLs to download in one call (instead of `url`).
      * @apiParam string(public|private) visibility Who may fetch the stored file; default public.
+     * @apiParam string folder The library folder to put it in, e.g. `assets/img`; default the root.
+     * @apiParam boolean expand 1 = the URL serves a zip: unpack it into the library (single `url` only).
      * @return void
      */
     public function fetchUrl(array $params): void
@@ -69,8 +110,13 @@ class Media_Service_Media extends Tiger_Service_Service
         if (!$this->_isAllowed('fetchUrl')) { $this->_error('core.api.error.not_allowed'); return; }
         $form = new Media_Form_Fetch();   // downloads + stores a file — CSRF like every media write
         if (!$form->isValid($params)) { $this->_formErrors($form); return; }
+        $folder = Tiger_Model_Media::normalizeFolder($params['folder'] ?? '');
+        if ($folder === null) { $this->_error('media.error.folder'); return; }
+        $params['_folder'] = $folder;
+        $expand = $this->_wantsExpand($params);
 
         if (isset($params['urls'])) {
+            if ($expand) { $this->_error('media.error.zip_batch'); return; }
             $urls = array_values(array_filter(array_map('strval', (array) $params['urls']),
                 static function ($u) { return trim($u) !== ''; }));
             if (!$urls) { $this->_error('media.error.fetch_url'); return; }
@@ -94,7 +140,8 @@ class Media_Service_Media extends Tiger_Service_Service
 
         $url = trim((string) ($params['url'] ?? ''));
         if ($url === '') { $this->_error('media.error.fetch_url'); return; }
-        $out = $this->_fetchOne($url, $params);
+        $out = $this->_fetchOne($url, $params, $expand);
+        if (isset($out['zip'])) { $this->_replyZip($out['zip']); return; }
         if (isset($out['error'])) { $this->_error($out['error']); return; }
         $this->_success(['media' => $out['media'], 'existing' => $out['existing']], 'media.fetched');
     }
@@ -122,44 +169,175 @@ class Media_Service_Media extends Tiger_Service_Service
     ];
 
     /**
-     * Download one URL and ingest it.
+     * Download one URL and ingest it (or, with `$expand` and a zip, unpack it).
      *
-     * @return array ['media' => presented row, 'existing' => bool] or ['error' => message key]
+     * @param  string $url    the URL
+     * @param  array  $params the message (`visibility`, and `_folder` — the normalised folder)
+     * @param  bool   $expand unpack the download when it is a zip
+     * @return array ['media' => presented row, 'existing' => bool], ['zip' => an _expandZip result],
+     *               or ['error' => message key]
      */
-    protected function _fetchOne(string $url, array $params): array
+    protected function _fetchOne(string $url, array $params, bool $expand = false): array
     {
         $got = $this->_fetcher()->fetch($url);
         if (empty($got['ok'])) {
             return ['error' => self::FETCH_ERRORS[$got['error'] ?? ''] ?? 'media.error.fetch_network'];
         }
 
-        $tmp = (string) $got['path'];
+        $tmp    = (string) $got['path'];
+        $folder = (string) ($params['_folder'] ?? '');
         try {
-            // Name the file: the URL's (or Content-Disposition's) name when its extension is allowed, else
-            // the base name plus the extension of what the bytes actually are (a `photo.php?id=3` that
-            // serves a JPEG is stored as `photo.jpg`; one that serves HTML is refused as a type).
-            $name = (string) $got['filename'];
-            $ext  = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
-            if ($ext === '' || !Tiger_Model_Media::classify($ext)['allowed']) {
-                $sniffed = self::MIME_EXTENSIONS[$this->_mime($tmp, $ext)] ?? '';
-                if ($sniffed === '') { return ['error' => 'media.error.type']; }
-                $base = (string) pathinfo($name, PATHINFO_FILENAME);
-                $name = ($base !== '' ? $base : 'download') . '.' . $sniffed;
+            if ($expand && Tiger_Media_Zip::isZip($tmp)) {
+                return ['zip' => $this->_expandZip($tmp, $folder, $params)];
             }
-
-            // Retry-safe: the same bytes already in this org's library → that row, not a duplicate.
-            $checksum = @hash_file('sha256', $tmp) ?: '';
-            if ($checksum !== '') {
-                $existing = (new Tiger_Model_Media())->getByChecksum($checksum, $this->_orgId());
-                if ($existing) { return ['media' => $this->_present($existing), 'existing' => true]; }
-            }
-
-            $out = $this->_ingest($tmp, $name, (int) $got['size'], $params, null);
-            if (isset($out['error'])) { return $out; }
-            return ['media' => $out['media'], 'existing' => false];
+            return $this->_storeFile($tmp, (string) $got['filename'], (int) $got['size'], $params, $folder);
         } finally {
             @unlink($tmp);
         }
+    }
+
+    /**
+     * Store a file the server obtained itself (a download, a file out of a zip): name it, skip a
+     * duplicate, ingest it. The caller owns and deletes `$tmp`.
+     *
+     * Naming: the given name when its extension is allowed, else its base name plus the extension of what
+     * the bytes actually are (a `photo.php?id=3` that serves a JPEG is stored as `photo.jpg`; one that
+     * serves HTML is refused as a type). Retry-safe: the same bytes already in this org's library come
+     * back as that row with `existing: true`, not a duplicate — and that row keeps its own folder.
+     *
+     * @param  string $tmp    the file on disk
+     * @param  string $name   its name
+     * @param  int    $size   its size in bytes
+     * @param  array  $params the message (`visibility`)
+     * @param  string $folder the normalised library folder
+     * @return array ['media' => presented row, 'existing' => bool] or ['error' => message key]
+     */
+    protected function _storeFile(string $tmp, string $name, int $size, array $params, string $folder): array
+    {
+        $ext = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
+        if ($ext === '' || !Tiger_Model_Media::classify($ext)['allowed']) {
+            $sniffed = self::MIME_EXTENSIONS[$this->_mime($tmp, $ext)] ?? '';
+            if ($sniffed === '' || !Tiger_Model_Media::classify($sniffed)['allowed']) { return ['error' => 'media.error.type']; }
+            $base = (string) pathinfo($name, PATHINFO_FILENAME);
+            $name = ($base !== '' ? $base : 'download') . '.' . $sniffed;
+        }
+
+        $checksum = @hash_file('sha256', $tmp) ?: '';
+        if ($checksum !== '') {
+            $existing = (new Tiger_Model_Media())->getByChecksum($checksum, $this->_orgId());
+            if ($existing) { return ['media' => $this->_present($existing), 'existing' => true]; }
+        }
+
+        $out = $this->_ingest($tmp, $name, $size, $params, null, $folder);
+        if (isset($out['error'])) { return $out; }
+        return ['media' => $out['media'], 'existing' => false];
+    }
+
+    /** Zip reasons (Tiger_Media_Zip) → the message key the caller sees. */
+    const ZIP_ERRORS = [
+        'unsupported' => 'media.error.zip_unsupported',
+        'invalid'     => 'media.error.zip_invalid',
+        'too_many'    => 'media.error.zip_too_many',
+        'too_large'   => 'media.error.zip_too_large',
+    ];
+
+    /**
+     * Unpack a zip into the library: each file in it is stored through `_storeFile` (type allow-list,
+     * scanning, variants, the duplicate check) in `<folder>/<its folder in the zip>` (TIGER-581).
+     *
+     * The archive is refused whole — nothing stored — when it isn't a zip, holds more files than
+     * `media.zip.max_entries`, or declares more than `media.zip.max_bytes` of contents. Past that, each
+     * file succeeds or fails on its own; a file over the upload cap, of a refused type, or under an
+     * unusable folder (`..`) is reported and skipped. If the streamed bytes run past the archive budget
+     * (the declared sizes lied), the rest are reported as not stored. Tiger_Media_Zip says why this
+     * cannot write outside a temp file.
+     *
+     * @param  string $zipPath the archive on disk (the caller deletes it)
+     * @param  string $folder  the normalised base folder
+     * @param  array  $params  the message (`visibility`)
+     * @return array ['error' => key] when the archive is refused, else
+     *               ['items' => [{path, result, media|message, existing}], 'stored' => n, 'existing' => n, 'failed' => n]
+     */
+    protected function _expandZip(string $zipPath, string $folder, array $params): array
+    {
+        if (!Tiger_Media_Zip::isZip($zipPath)) { return ['error' => 'media.error.zip_invalid']; }
+        $zip  = $this->_zipReader($zipPath);
+        $open = $zip->open();
+        if (empty($open['ok'])) { return ['error' => self::ZIP_ERRORS[$open['error'] ?? ''] ?? 'media.error.zip_invalid']; }
+        if (!$open['entries']) { $zip->close(); return ['error' => 'media.error.zip_empty']; }
+
+        @set_time_limit(0);   // one request stores every file in the archive, each with its variants
+        $items = [];
+        $count = ['stored' => 0, 'existing' => 0, 'failed' => 0];
+        $spent = false;
+        try {
+            foreach ($open['entries'] as $e) {
+                $fail = function ($key) use (&$items, &$count, $e) {
+                    $items[] = ['path' => $e['path'], 'result' => 0, 'message' => $this->_translate($key)];
+                    $count['failed']++;
+                };
+                if ($spent) { $fail('media.error.zip_too_large'); continue; }
+
+                $into = Tiger_Model_Media::joinFolder($folder, $e['dir']);
+                if ($into === null || $e['name'] === '') { $fail('media.error.folder'); continue; }
+
+                $got = $zip->extract((int) $e['index']);
+                if (empty($got['ok'])) {
+                    $why = (string) ($got['error'] ?? 'read');
+                    if ($why === 'total') { $spent = true; $fail('media.error.zip_too_large'); continue; }
+                    $fail($why === 'too_large' ? 'media.error.too_large' : 'media.error.zip_read');
+                    continue;
+                }
+                try {
+                    $out = $this->_storeFile((string) $got['path'], $e['name'], (int) $got['size'], $params, $into);
+                } finally {
+                    @unlink((string) $got['path']);
+                }
+                if (isset($out['error'])) { $fail($out['error']); continue; }
+                $items[] = ['path' => $e['path'], 'result' => 1, 'media' => $out['media'], 'existing' => $out['existing']];
+                $count[$out['existing'] ? 'existing' : 'stored']++;
+            }
+        } finally {
+            $zip->close();
+        }
+        return ['items' => $items] + $count;
+    }
+
+    /**
+     * The zip reader for an archive, capped by the media config (a seam for tests).
+     *
+     * @param  string $path the archive
+     * @return Tiger_Media_Zip
+     */
+    protected function _zipReader(string $path)
+    {
+        return new Tiger_Media_Zip(
+            $path,
+            $this->_cfgInt('max_upload', 52428800),
+            $this->_zipCfgInt('max_entries', Tiger_Media_Zip::MAX_ENTRIES),
+            $this->_zipCfgInt('max_bytes', Tiger_Media_Zip::MAX_TOTAL)
+        );
+    }
+
+    /** `media.zip.<key>` as an int, else $default. */
+    protected function _zipCfgInt(string $key, int $default): int
+    {
+        $cfg   = Zend_Registry::isRegistered('Zend_Config') ? Zend_Registry::get('Zend_Config') : null;
+        $media = $cfg ? $cfg->get('media') : null;
+        $zip   = $media ? $media->get('zip') : null;
+        $v     = $zip ? $zip->get($key) : null;
+        return ($v !== null && (int) $v > 0) ? (int) $v : $default;
+    }
+
+    /**
+     * Send an _expandZip result: refused → its error; nothing stored → `media.error.zip_none` with the
+     * per-file results; else success with them.
+     */
+    protected function _replyZip(array $res): void
+    {
+        if (isset($res['error'])) { $this->_error($res['error']); return; }
+        if ($res['stored'] + $res['existing'] === 0) { $this->_error('media.error.zip_none', $res); return; }
+        $this->_success($res, 'media.zip_expanded');
     }
 
     /**
@@ -192,9 +370,10 @@ class Media_Service_Media extends Tiger_Service_Service
      * @param  int         $size     its size in bytes
      * @param  array       $params   the message (`visibility`)
      * @param  string|null $thumb    a client-made thumbnail on disk (upload's no-GD fallback)
+     * @param  string      $folder   the normalised library folder ('' = root)
      * @return array       ['media' => presented row] or ['error' => message key]
      */
-    protected function _ingest(string $path, string $original, int $size, array $params, ?string $thumb): array
+    protected function _ingest(string $path, string $original, int $size, array $params, ?string $thumb, string $folder = ''): array
     {
         $tmp = $path;
         $ext = strtolower((string) pathinfo($original, PATHINFO_EXTENSION));
@@ -228,9 +407,9 @@ class Media_Service_Media extends Tiger_Service_Service
         // random suffix (readable/SEO URL, still collision-safe). Keyed by the IMMUTABLE org_id — a
         // slug can be renamed, which would orphan stored files. (Adapter prepends the visibility root.)
         $org       = preg_replace('/[^a-zA-Z0-9-]/', '', $this->_orgId()) ?: '_shared';
-        $folder    = Tiger_Model_Media::kindFolder($class['kind']);
+        $kindDir   = Tiger_Model_Media::kindFolder($class['kind']);   // storage grouping, not the library folder
         $obfuscate = Tiger_Model_Media::obfuscateEnabled($visibility, $this->_orgId());
-        $key       = $org . '/' . $folder . '/'
+        $key       = $org . '/' . $kindDir . '/'
                    . Tiger_Model_Media::storageBase($original, $obfuscate) . ($ext !== '' ? '.' . $ext : '');
         $disk   = Tiger_Media_Storage::defaultDisk();
 
@@ -258,6 +437,7 @@ class Media_Service_Media extends Tiger_Service_Service
                 'width'       => $dims ? (int) $dims[0] : null,
                 'height'      => $dims ? (int) $dims[1] : null,
                 'filename'    => $original,
+                'folder'      => $folder,
                 'title'       => (string) pathinfo($original, PATHINFO_FILENAME),
                 'scan_status' => $scanStatus,
                 'scan_meta'   => $scanMeta ? json_encode($scanMeta) : null,
@@ -290,6 +470,7 @@ class Media_Service_Media extends Tiger_Service_Service
      * @apiRequest datatable
      * @apiParam string(image|document|pdf|video|audio|archive|other) kind Only media of this kind.
      * @apiParam string sources Comma list of `uploads` and/or module slugs to include; `none` for nothing; empty for everything.
+     * @apiParam string folder Only items directly in this library folder (`/` = the root); omit for every folder.
      * @return void
      */
     public function datatable(array $params): void
@@ -308,10 +489,17 @@ class Media_Service_Media extends Tiger_Service_Service
         $srcSet = $srcRaw !== '' ? array_flip(array_filter(array_map('trim', explode(',', $srcRaw)))) : null;
         $includeUploads = ($srcSet === null) || isset($srcSet['uploads']);
 
+        // Folder filter (TIGER-581): absent/'' = every folder; '/' = the root; a path = items directly in
+        // it. Module-shipped media have no folder, so a folder filter leaves them out.
+        $folderRaw    = isset($params['folder']) && is_scalar($params['folder']) ? trim((string) $params['folder']) : '';
+        $folderFilter = $folderRaw === '' ? null : Tiger_Model_Media::normalizeFolder($folderRaw);
+        if ($folderRaw !== '' && $folderFilter === null) { $this->_error('media.error.folder'); return; }
+
         // Static (module-shipped) media are always images, so they merge in only for image browsing.
         // They lead the feed (a starter palette); managed rows fill the rest of the page. Because the
         // static set is discovered (never inserted), pagination is a simple two-segment slice.
-        $allStatic = ($kindFilter === '' || $kindFilter === Tiger_Model_Media::KIND_IMAGE) ? Tiger_Media_Manifest::entries() : [];
+        $allStatic = ($folderFilter === null && ($kindFilter === '' || $kindFilter === Tiger_Model_Media::KIND_IMAGE))
+            ? Tiger_Media_Manifest::entries() : [];
         if ($srcSet !== null) {
             $allStatic = array_values(array_filter($allStatic, static function ($e) use ($srcSet) { return isset($srcSet[$e['module']]); }));
         }
@@ -334,6 +522,7 @@ class Media_Service_Media extends Tiger_Service_Service
                 'org_scope' => $this->_orgScope(),   // the caller's READ scope — never a caller-supplied value
                 'search'   => $dt['search'],
                 'kind'     => $kindFilter,
+                'folder'   => $folderFilter,
                 'orderCol' => isset($dt['order'][0]) ? $dt['order'][0]['column'] : -1,
                 'orderDir' => isset($dt['order'][0]) ? $dt['order'][0]['dir'] : '',
                 'offset'   => $managedOff,
@@ -357,6 +546,8 @@ class Media_Service_Media extends Tiger_Service_Service
         // other modules, which render their OWN token, so it takes the media salt's token from here — the
         // same per-view hand-off Comment_Service_Comment::list uses. A cross-site page cannot read this reply.
         $this->_response->data['csrf'] = $this->_csrfToken();
+        // The library's folders (each with its direct item count), so a client can offer them (TIGER-581).
+        $this->_response->data['folders'] = (new Tiger_Model_Media())->folders($this->_orgScope());
     }
 
     /**
@@ -475,6 +666,7 @@ class Media_Service_Media extends Tiger_Service_Service
             'extension'   => $e['ext'],
             'file_size'   => (int) ($e['size'] ?? 0),
             'filename'    => $e['filename'],
+            'folder'      => '',
             'title'       => $e['title'] !== '' ? $e['title'] : (string) pathinfo($e['filename'], PATHINFO_FILENAME),
             'caption'     => null,
             'alt_text'    => $e['alt'] !== '' ? $e['alt'] : null,
@@ -497,9 +689,9 @@ class Media_Service_Media extends Tiger_Service_Service
     }
 
     /**
-     * Edit editorial fields (title / caption / alt / visibility).
+     * Edit editorial fields (title / caption / alt / visibility), or move the item to another folder.
      *
-     * @param  array $params must carry `media_id`; optional `title`/`caption`/`alt_text`/`visibility`
+     * @param  array $params must carry `media_id`; optional `title`/`caption`/`alt_text`/`visibility`/`folder`
      * @apiRequest Media_Form_Update
      * @apiParam string media_id required The media item to edit.
      * @apiParam string title Title.
@@ -507,6 +699,7 @@ class Media_Service_Media extends Tiger_Service_Service
      * @apiParam string alt_text Alt text for images.
      * @apiParam string description Description.
      * @apiParam string(public|private) visibility Who may fetch the file.
+     * @apiParam string folder Move the item to this library folder ('' = the root).
      * @return void
      */
     public function update(array $params): void
@@ -529,6 +722,11 @@ class Media_Service_Media extends Tiger_Service_Service
         if (isset($params['visibility'])) {
             $data['visibility'] = ($params['visibility'] === Tiger_Model_Media::VISIBILITY_PRIVATE)
                 ? Tiger_Model_Media::VISIBILITY_PRIVATE : Tiger_Model_Media::VISIBILITY_PUBLIC;
+        }
+        if (array_key_exists('folder', $params)) {
+            $folder = Tiger_Model_Media::normalizeFolder($params['folder']);
+            if ($folder === null) { $this->_error('media.error.folder'); return; }
+            $data['folder'] = $folder;   // a folder is only a label on the row — the stored file doesn't move
         }
         if (!$data) { $this->_error('core.api.error.general'); return; }
 
@@ -665,6 +863,7 @@ class Media_Service_Media extends Tiger_Service_Service
             'extension'  => $m['extension'],
             'file_size'  => (int) $m['file_size'],
             'filename'   => $m['filename'],
+            'folder'     => (string) ($m['folder'] ?? ''),
             'title'      => $m['title'],
             'caption'    => $m['caption'] ?? null,
             'alt_text'   => $m['alt_text'] ?? null,

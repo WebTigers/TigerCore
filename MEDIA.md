@@ -38,6 +38,7 @@ One row per stored file. Tenant- and locale-scoped like `page`.
 | `checksum` | sha256 of the bytes (dedupe / integrity) |
 | `width`, `height`, `duration` | image dims / media duration (nullable) |
 | `filename` | original upload name (display + download) |
+| `folder` | the library folder the item lives in (`assets/img`), `''` = the root — a label on the row, not a storage path (migration 0069, §4b) |
 | `title`, `caption`, `alt_text` | editorial + accessibility (portfolio labels, `<img alt>`) |
 | `variants` | JSON map of generated derivatives: `{thumbnail:{key,w,h},small:{…},…,pdf_preview:{key}}` |
 | `scan_status` | `pending` \| `skipped` \| `clean` \| `infected` \| `rejected` \| `in_review` \| `approved` |
@@ -46,7 +47,7 @@ One row per stored file. Tenant- and locale-scoped like `page`.
 | *standard* | `status`, `deleted`, `created_by`, `updated_by`, `created_at`, `updated_at` |
 
 Indexes: `(org_id, kind, status, deleted)` (library filters), `(checksum)` (dedupe),
-`(scan_status)` (moderation queue), FULLTEXT `(filename, title, caption)` (search).
+`(scan_status)` (moderation queue), `(org_id, folder, deleted)` (folders), FULLTEXT `(filename, title, caption)` (search).
 
 ## 3. Storage adapters — `Tiger_Media_Storage_*`
 
@@ -123,6 +124,41 @@ scanning, storage key, row, variants). The download is `Tiger_Media_Fetch`:
 
 A URL whose name has no allowed extension is renamed from the sniffed MIME type; the same bytes already in
 the org's library return that row (`existing: true`). `Media_Form_Fetch` carries the media write CSRF salt.
+
+## 4b. Folders + unpacking a zip (TIGER-581)
+
+**Folders are a column, not a table.** `media.folder` holds the directory part of an item's library path
+(`assets/img`; `''` = the root); the name stays in `filename`. A folder exists because rows carry it, the way
+an object store treats key prefixes, so there is nothing to create or delete. `Tiger_Model_Media::normalizeFolder`
+is the one normaliser: `/`-separated (backslashes count), leading/trailing/doubled slashes and `.` dropped,
+names trimmed; `..`, control characters, invalid UTF-8, a name over 100 characters, more than 20 levels or over
+255 bytes are refused (`media.error.folder`). The folder is only a label — the stored file's key
+(`<org>/<kind>/<base>.<ext>`) never contains it, so moving an item (`update` with `folder`) touches one row.
+
+- `upload` and `fetchUrl` take `folder`; `update` takes `folder` to move an item.
+- `datatable` takes `folder` (`/` = the root) and always returns `data.folders` — every folder with its direct
+  item count (`Tiger_Model_Media::folders`). Module-shipped media have no folder and drop out of a filtered grid.
+
+**Unpacking.** `upload` with `expand=1` (the uploaded file is a zip), or `fetchUrl` with `expand=1` and a single
+`url` that serves a zip, stores every file in the archive instead of the archive. `Tiger_Media_Zip` takes each
+file out into its own temp file — **never** extracting by the stored path, so a `../` entry cannot write
+anywhere (its folder is refused and the file reported) — and each goes through `_storeFile`: naming by sniffed
+type, the org's duplicate check, then `_ingest` into `<folder>/<its folder in the zip>`. A duplicate returns the
+existing item, which keeps the folder it was first stored in.
+
+- Refused whole, before anything is stored: not a zip (`zip_invalid`), more than `media.zip.max_entries` files
+  (default 1000, `zip_too_many`), or more than `media.zip.max_bytes` declared (default 1 GiB, `zip_too_large`).
+- While streaming, each file is cut off at `media.max_upload` and the running total at `media.zip.max_bytes` —
+  the declared sizes are the archive author's claim, so they are never trusted alone.
+- Skipped silently: directories, `__MACOSX/`, and hidden files or folders. A zip inside the zip is stored as a
+  file (if `zip` is allowed), never unpacked.
+- The reply is `{items: [{path, result, media | message, existing}], stored, existing, failed}`; when nothing is
+  stored it is `media.error.zip_none` with the same items.
+- The archive itself is held to the normal upload limits (PHP's for `upload`, `media.max_upload` for
+  `fetchUrl`); its `zip` type need not be on the allow-list to be unpacked.
+
+`upload` now validates `Media_Form_Upload` (the media write CSRF salt), so a session upload sends `_csrf`; the
+Library and the picker do.
 
 ## 5. UI — the Media Library + picker
 

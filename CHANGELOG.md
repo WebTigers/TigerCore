@@ -6,6 +6,24 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.81.0] — 2026-12-16
+
+### Added — library folders and unpacking a zip (TIGER-581)
+- **`media.folder`** (migration 0069): every media item has a library folder (`assets/img`; `''` = the root, where
+  every existing item stays). A column, not a table — folders are the paths rows carry.
+  `Tiger_Model_Media::normalizeFolder` / `joinFolder` / `folders`.
+- `upload` and `fetchUrl` take `folder`; `update` takes `folder` to move an item; `datatable` filters by `folder`
+  (`/` = the root) and returns `data.folders` (each folder with its item count).
+- **Unpack a zip into the library:** `upload` with `expand=1`, or `fetchUrl` with `expand=1` and one `url`. Each
+  file goes through the normal pipeline into `<folder>/<its folder in the zip>`; the reply maps each path in the
+  zip to the item it became. **`Tiger_Media_Zip`** streams each entry into a temp file (never extracts by path),
+  skips hidden files and `__MACOSX/`, doesn't unpack nested zips, and caps file count (`media.zip.max_entries`,
+  1000), total size (`media.zip.max_bytes`, 1 GiB) and each file (`media.max_upload`) while streaming.
+
+### Changed
+- `media/media/upload` validates the new `Media_Form_Upload`, so a session caller sends the media write `_csrf`
+  token like every other media write (a Bearer caller is unaffected). The Library and the media picker send it.
+
 ## [1.80.0] — 2026-12-16
 
 ### Added — getting files in without a file upload (TIGER-579)

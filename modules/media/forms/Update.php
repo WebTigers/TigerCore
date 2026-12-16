@@ -23,6 +23,7 @@ class Media_Form_Update extends Media_Form_Write
             $this->_field('alt_text'),
             $this->_field('description', 'textarea'),
             $this->_field('visibility'),
+            $this->_field('folder'),
         ];
     }
 }

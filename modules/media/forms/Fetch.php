@@ -17,6 +17,9 @@ class Media_Form_Fetch extends Media_Form_Write
     /** @return array the element schema */
     protected function elements(): array
     {
-        return [$this->_field('url'), $this->_field('urls'), $this->_field('visibility')];
+        return [
+            $this->_field('url'), $this->_field('urls'), $this->_field('visibility'),
+            $this->_field('folder'), $this->_field('expand'),
+        ];
     }
 }

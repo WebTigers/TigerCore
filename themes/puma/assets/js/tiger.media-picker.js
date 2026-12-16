@@ -170,7 +170,7 @@
         var pending = files.length;
         Array.prototype.forEach.call(files, function (file) {
             var fd = new FormData();
-            fd.append('module','media'); fd.append('service','media'); fd.append('method','upload'); fd.append('file', file);
+            fd.append('module','media'); fd.append('service','media'); fd.append('method','upload'); fd.append('file', file); fd.append('_csrf', csrfTok);
             fetch('/api', { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:fd })
                 .then(function () {}).catch(function () {})
                 .then(function () { if (--pending === 0) { note.textContent = ''; load(true); } });

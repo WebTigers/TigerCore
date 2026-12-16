@@ -346,6 +346,7 @@ document.addEventListener('DOMContentLoaded', function () {
             params: { module: 'media', service: 'media', method: 'upload' },
             prepare: function (item, fd) {
                 fd.set('visibility', visEl.value);                       // dynamic — read at send time
+                fd.set('_csrf', mediaCsrf());                            // the media write token (TIGER-581)
                 if (MEDIA_CLIENT_THUMB && item.isImage) {
                     return makeThumb(item.file, MEDIA_THUMB_PX).then(function (blob) { if (blob) { fd.append('thumbnail', blob, 'thumb.jpg'); } });
                 }
