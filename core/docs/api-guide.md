@@ -89,6 +89,24 @@ all of this, which is the main reason to use one.
 - Go one call at a time rather than in parallel bursts. Errors are `result: 0` with a message — read it.
 - A wrong method name returns `data.available`: the methods of that service you may call.
 
+### Getting images and files into the media library
+
+`media/media/upload` takes one multipart file per call, which an agent often can't send. Give the site a
+URL instead and it downloads the file itself:
+
+```
+POST /api   module=media&service=media&method=fetchUrl&url=https://example.com/cover.jpg
+→ data.media   (the same item upload returns: media_id, url, width, height, …)
+```
+
+- `urls[]` takes up to 10 at once; the reply is `data.items`, one `{url, result, media | message}` per URL.
+- The file must be on the public internet over http(s) on the standard ports. Private, local and cloud-metadata
+  addresses are refused, and so is anything over the site's upload size limit.
+- The same type allow-list and scanning as an upload apply. A URL with no usable extension is named by what
+  it serves (`render.php?id=3` that returns a PNG is stored as `render.png`).
+- Fetching the same file twice returns the existing item with `data.existing = true`, so a retry is safe.
+- Use `media_id` (or `data.media.url`) when you place the image on a page.
+
 ## 5. Code, files and themes — TigerForge and Scout
 
 Writing code or module files, and reading the codebase, are **not** `/api` operations. They are the agent

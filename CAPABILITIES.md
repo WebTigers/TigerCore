@@ -5,7 +5,7 @@
 > before assuming something isn't built. `@api` = stable to build on; `@internal` = may change.
 > Grouped by **capability** (across layers), not by directory.
 
-**268 classes** across **33 capabilities** · **27 modules**. Full prose: [FEATURES.md](FEATURES.md) (what) · [ARCHITECTURE.md](ARCHITECTURE.md) (why). Not-yet-built: [BACKLOG.md](BACKLOG.md).
+**269 classes** across **33 capabilities** · **27 modules**. Full prose: [FEATURES.md](FEATURES.md) (what) · [ARCHITECTURE.md](ARCHITECTURE.md) (why). Not-yet-built: [BACKLOG.md](BACKLOG.md).
 
 ## Capabilities (`library/Tiger`)
 
@@ -80,6 +80,7 @@
 
 ### Media
 
+- **Tiger_Media_Fetch** — download a public http(s) URL to a temp file, safely (TIGER-579).  ·  `library/Tiger/Media/Fetch.php`
 - **Tiger_Media_Image** `@api` — GD-backed image variant generation (thumbnails / sized copies).  ·  `library/Tiger/Media/Image.php`
 - **Tiger_Media_Manifest** `@api` — discover the STATIC media that ACTIVE modules ship.  ·  `library/Tiger/Media/Manifest.php`
 - **Tiger_Media_Migrator** `@api` — relocate stored media from one disk (storage adapter) to another.  ·  `library/Tiger/Media/Migrator.php`

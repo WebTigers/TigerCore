@@ -104,6 +104,26 @@ Drag-drop posts one multipart file per request (per-file XHR **progress**); the 
 Scanners share `Tiger_Media_Scanner_Interface`; all default **off** (build the hooks now, plug
 scanners in per deploy).
 
+## 4a. Fetch from a URL (`Media_Service_Media::fetchUrl`, TIGER-579)
+
+The agent path into the library. An agent driving a browser, or holding only a Bearer token, usually can't
+send a multipart file, so `fetchUrl` takes `url` (or `urls[]`, up to 10) and the server downloads it, then
+hands the temp file to the **same** pipeline as `upload` (`_ingest`: size cap, allow-list, MIME sniff,
+scanning, storage key, row, variants). The download is `Tiger_Media_Fetch`:
+
+- http/https on ports 80/443 only; no credentials in the URL.
+- **Every** resolved address must be public unicast — loopback, RFC 1918, link-local (incl. 169.254.169.254),
+  CGNAT, unique-local (incl. `fd00:ec2::254`), multicast, reserved, documentation, and the IPv4 carried in a
+  mapped/compatible/NAT64 v6 address are refused.
+- The connection is pinned to the checked address (`CURLOPT_RESOLVE`), so a DNS change between check and
+  connect can't redirect it; environment proxies are disabled.
+- Redirects are followed by hand, each re-checked, at most 5.
+- `media.max_upload` is enforced on a declared `Content-Length` and again while streaming.
+- 10 s connect / 60 s total timeouts.
+
+A URL whose name has no allowed extension is renamed from the sniffed MIME type; the same bytes already in
+the org's library return that row (`existing: true`). `Media_Form_Fetch` carries the media write CSRF salt.
+
 ## 5. UI — the Media Library + picker
 
 - **Two views over the same `/api` data:** a **DataTables** list (thumbnail + filename +

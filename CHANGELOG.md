@@ -6,6 +6,24 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.80.0] — 2026-12-16
+
+### Added — getting files in without a file upload (TIGER-579)
+- **`media/media/fetchUrl`** (admin, same ACL as upload): the server downloads `url` — or `urls[]`, up to 10 — into
+  the media library through the same pipeline as `upload` (size cap, type allow-list, MIME sniff, scanning, the
+  org's storage key, variants) and returns the same `media` item. For an agent in a browser or on a Bearer token,
+  which can't send a multipart file. Retry-safe: the same bytes already in the org's library come back with
+  `existing: true`. A URL with no allowed extension is named by its sniffed type. CSRF via the new
+  `Media_Form_Fetch` (the media write salt).
+- **`Tiger_Media_Fetch`** — the guarded downloader: http/https on ports 80/443 only; every resolved address must be
+  public (loopback, private, link-local and the cloud metadata service, CGNAT, unique-local, and IPv4 inside a
+  mapped/NAT64 IPv6 address are refused); the connection is pinned to the checked address; redirects re-checked
+  each hop, at most 5; the size cap enforced on `Content-Length` and while streaming; connect and total timeouts.
+- `/api/guide` and MEDIA.md describe the URL path for images.
+
+### Changed
+- `Media_Service_Media::upload` now runs through the shared `_ingest()` store pipeline. No behaviour change.
+
 ## [1.79.1] — 2026-12-15
 
 ### Fixed
