@@ -392,12 +392,12 @@
 - **Email Templates** (`email`, app)  ·  services: Template  ·  `modules/email`
 - **TigerGit** (`git`, app)  ·  services: Base, Release, Repo, Update  ·  `modules/git`
 - **Identity** (`identity`, plugin)  ·  services: Identity  ·  `modules/identity`
-- **Contact Form** (`mailform`, app)  ·  services: Mailform, Render  ·  `modules/mailform`
+- **Contact Form** (`mailform`, app) — Ready-made public contact form (mail form): the [mailform] shortcode or a guest POST to mailform/mailform/send stores each message in an admin inbox and emails it to the site's recipient. Honeypot, timing check, rate limit, optional reCAPTCHA and an optional newsletter opt-in. Use this; never build a contact form.  ·  services: Mailform, Render  ·  `modules/mailform`
 - **Matomo** (`matomo`, app)  ·  services: Matomo  ·  `modules/matomo`
 - **Mcp** (`mcp`, module)  ·  services: Settings  ·  `modules/mcp`
 - **Media** (`media`, plugin)  ·  services: Media, Settings  ·  `modules/media`
 - **Messages** (`message`, app)  ·  services: Message  ·  `modules/message`
-- **Newsletter** (`newsletter`, app)  ·  services: Audience, Optin, Render, Subscribe  ·  `modules/newsletter`
+- **Newsletter** (`newsletter`, app) — Ready-made email signup / subscribe form (email collection, mailing-list opt-in): the [newsletter_form] shortcode or a guest POST to newsletter/subscribe/subscribe, with double opt-in, unsubscribe, honeypot, rate limit and optional reCAPTCHA. Use this; never build an email signup form.  ·  services: Audience, Optin, Render, Subscribe  ·  `modules/newsletter`
 - **Profile** (`profile`, plugin)  ·  services: Address, Avatar, Base, Contact, Org, OrgAddress, OrgContact, OrgLogo, Security, Sms, User  ·  `modules/profile`
 - **Register** (`register`, plugin)  ·  services: Registration, Status  ·  `modules/register`
 - **Schedule** (`schedule`, developer)  ·  services: Schedule  ·  `modules/schedule`

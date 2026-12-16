@@ -1,5 +1,8 @@
 {
     "name": "Newsletter",
     "type": "app",
-    "category": ["marketing"]
+    "category": [
+        "marketing"
+    ],
+    "description": "Ready-made email signup / subscribe form (email collection, mailing-list opt-in): the [newsletter_form] shortcode or a guest POST to newsletter/subscribe/subscribe, with double opt-in, unsubscribe, honeypot, rate limit and optional reCAPTCHA. Use this; never build an email signup form."
 }

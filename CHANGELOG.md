@@ -6,6 +6,14 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.83.1] — 2026-12-16
+
+### Fixed — agents could not find the ready-made public forms (TIGER-583)
+- `mailform` and `newsletter` now carry a `module.json` description, so CAPABILITIES.md lists them as the
+  ready-made **contact form** and **email signup / subscribe form**, under the words an agent searches for.
+- AGENTS.md's reference-consumer table no longer sends a contact or signup form to `modules/signup` to be
+  built from scratch: it names `[mailform]` / `[newsletter_form]` and their guest endpoints first.
+
 ## [1.83.0] — 2026-12-16
 
 ### Added — a contact form (TIGER-583)
