@@ -107,6 +107,24 @@ POST /api   module=media&service=media&method=fetchUrl&url=https://example.com/c
 - Fetching the same file twice returns the existing item with `data.existing = true`, so a retry is safe.
 - Use `media_id` (or `data.media.url`) when you place the image on a page.
 
+**Folders.** `folder=assets/img` on `upload` or `fetchUrl` puts the item in a library folder (default: the
+root). `media/media/update` with `folder` moves an item; `media/media/datatable` with `folder` lists one
+folder (`/` = the root) and always returns `data.folders`, the library's folders with their item counts.
+
+**A whole site's files at once — a zip.** Add `expand=1` to `upload` (a zip file) or `fetchUrl` (a single
+`url` that serves a zip). Every file in the zip is stored the same way, in `<folder>/<its folder in the zip>`:
+
+```
+POST /api   module=media&service=media&method=fetchUrl&url=https://example.com/site.zip&expand=1&folder=site
+→ data.items[]   { path: "img/hero.jpg", result: 1, media: { media_id, url, folder: "site/img", … }, existing }
+  data.stored / data.existing / data.failed
+```
+
+`data.items` maps each path in the zip to the library item it became, so you can rewrite relative
+references (`img/hero.jpg` → `media.url`). Each file succeeds or fails on its own; hidden files and
+`__MACOSX/` are skipped, and a zip inside the zip is stored as a file, not unpacked. A zip with too many
+files or too much content is refused whole.
+
 ## 5. Code, files and themes — TigerForge and Scout
 
 Writing code or module files, and reading the codebase, are **not** `/api` operations. They are the agent

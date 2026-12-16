@@ -5,7 +5,7 @@
 > before assuming something isn't built. `@api` = stable to build on; `@internal` = may change.
 > Grouped by **capability** (across layers), not by directory.
 
-**269 classes** across **33 capabilities** · **27 modules**. Full prose: [FEATURES.md](FEATURES.md) (what) · [ARCHITECTURE.md](ARCHITECTURE.md) (why). Not-yet-built: [BACKLOG.md](BACKLOG.md).
+**270 classes** across **33 capabilities** · **27 modules**. Full prose: [FEATURES.md](FEATURES.md) (what) · [ARCHITECTURE.md](ARCHITECTURE.md) (why). Not-yet-built: [BACKLOG.md](BACKLOG.md).
 
 ## Capabilities (`library/Tiger`)
 
@@ -94,6 +94,7 @@
 - **Tiger_Media_Storage_Gcs** `@api` — Google Cloud Storage media storage.  ·  `library/Tiger/Media/Storage/Gcs.php`
 - **Tiger_Media_Storage_Interface** `@api` — the pluggable storage backend for media bytes.  ·  `library/Tiger/Media/Storage/Interface.php`
 - **Tiger_Media_Storage_S3** `@api` — Amazon S3 (and S3-compatible) media storage.  ·  `library/Tiger/Media/Storage/S3.php`
+- **Tiger_Media_Zip** `@api` — read a zip archive's files one at a time, safely, for the media library (TIGER-581).  ·  `library/Tiger/Media/Zip.php`
 - **Tiger_Model_Media** `@api` — Media — the file store's metadata (see migration 0018 + MEDIA.md).  ·  `library/Tiger/Model/Media.php`
 
 ### Theming

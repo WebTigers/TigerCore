@@ -223,6 +223,87 @@ class Tiger_Model_Media extends Tiger_Model_Table
         return in_array(strtolower($ext), array_map('trim', explode(',', strtolower($allow))), true);
     }
 
+    /** Longest stored folder path (the `folder` column). */
+    const FOLDER_MAX_BYTES = 255;
+
+    /** Deepest folder nesting accepted. */
+    const FOLDER_MAX_DEPTH = 20;
+
+    /** Longest single folder name. */
+    const FOLDER_MAX_SEGMENT = 100;
+
+    /**
+     * Normalise a library folder path, or null when it can't be one (TIGER-581).
+     *
+     * A folder is a `/`-separated path relative to the library root; '' is the root. Backslashes count
+     * as separators (a zip made on Windows), leading/trailing/doubled slashes and `.` segments fall away,
+     * and each name is trimmed. Refused (null): a `..` segment, a control character, invalid UTF-8, a
+     * name over FOLDER_MAX_SEGMENT characters, more than FOLDER_MAX_DEPTH levels, or a result longer than
+     * the column. The path is only ever stored and compared — nothing is written to disk under it — so
+     * these rules keep it meaningful and displayable rather than guard a filesystem.
+     *
+     * @param  mixed $folder the caller's folder (or a zip entry's directory)
+     * @return string|null the normalised folder ('' = root), or null when it is not a valid one
+     */
+    public static function normalizeFolder($folder)
+    {
+        if ($folder === null) { return ''; }
+        if (!is_string($folder) && !is_int($folder)) { return null; }
+        $folder = (string) $folder;
+        if ($folder === '') { return ''; }
+        if (!mb_check_encoding($folder, 'UTF-8') || preg_match('/[\x00-\x1F\x7F]/', $folder)) { return null; }
+
+        $out = [];
+        foreach (explode('/', str_replace('\\', '/', $folder)) as $seg) {
+            $seg = trim($seg);
+            if ($seg === '' || $seg === '.') { continue; }
+            if ($seg === '..') { return null; }
+            if (mb_strlen($seg, 'UTF-8') > self::FOLDER_MAX_SEGMENT) { return null; }
+            $out[] = $seg;
+        }
+        if (count($out) > self::FOLDER_MAX_DEPTH) { return null; }
+        $path = implode('/', $out);
+        return strlen($path) > self::FOLDER_MAX_BYTES ? null : $path;
+    }
+
+    /**
+     * Join a base folder and a relative one ('' parts drop out), then normalise.
+     *
+     * @param  string $base     the folder the caller chose (already normalised)
+     * @param  string $relative a path inside it (e.g. a zip entry's directory)
+     * @return string|null the combined folder, or null when the result is not a valid one
+     */
+    public static function joinFolder($base, $relative)
+    {
+        $rel = self::normalizeFolder($relative);
+        if ($rel === null) { return null; }
+        return self::normalizeFolder(trim((string) $base . '/' . $rel, '/'));
+    }
+
+    /**
+     * The folders in a library, with how many live items each holds directly.
+     *
+     * @param  array<int,string>|null $orgIds the org scope (a service's `_orgScope()`), or null for every org
+     * @return array<int,array{folder:string,count:int}> sorted by folder; the root ('') first when it has items
+     */
+    public function folders(?array $orgIds)
+    {
+        $db  = $this->getAdapter();
+        $sel = $db->select()
+            ->from($this->_name, ['folder', 'c' => new Zend_Db_Expr('COUNT(*)')])
+            ->where('deleted = ?', 0)
+            ->group('folder')
+            ->order('folder ASC');
+        if ($orgIds !== null) {
+            $sel->where('org_id IN (?)', $orgIds ?: ['']);
+        }
+        $out = [];
+        foreach ($db->fetchAll($sel) as $r) {
+            $out[] = ['folder' => (string) $r['folder'], 'count' => (int) $r['c']];
+        }
+        return $out;
+    }
+
     /**
      * The active media row in an org's library with these exact bytes, or null.
      *
@@ -458,9 +539,12 @@ class Tiger_Model_Media extends Tiger_Model_Table
         // `org_id` (a single org) is still honoured for callers that pass one; it resolves to that
         // org plus `''`, the shared tier module-shipped rows live in.
         $orgScope = self::_resolveOrgScope($opts);
-        $scope = function ($sel) use ($db, $kind, $orgScope) {
+        // `folder`: absent/null = every folder; a string = only items directly in that folder ('' = root).
+        $folder = array_key_exists('folder', $opts) && $opts['folder'] !== null ? (string) $opts['folder'] : null;
+        $scope = function ($sel) use ($db, $kind, $orgScope, $folder) {
             $sel->where('deleted = 0');
             if ($kind !== '') { $sel->where('kind = ?', $kind); }
+            if ($folder !== null) { $sel->where('folder = ?', $folder); }
             if ($orgScope !== null) { $sel->where('org_id IN (?)', $orgScope); }
         };
         $searchFn = function ($sel) use ($db, $search) {
@@ -481,7 +565,7 @@ class Tiger_Model_Media extends Tiger_Model_Table
 
         $rowsSel = $db->select()
             ->from($this->_name, ['media_id', 'disk', 'storage_key', 'visibility', 'kind', 'mime_type',
-                'extension', 'file_size', 'width', 'height', 'filename', 'title', 'caption', 'alt_text',
+                'extension', 'file_size', 'width', 'height', 'filename', 'folder', 'title', 'caption', 'alt_text',
                 'variants', 'scan_status', 'created_at'])
             ->order(new Zend_Db_Expr($orderSql))
             ->limit($limit, $offset);
