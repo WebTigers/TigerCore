@@ -738,6 +738,99 @@ class Media_Service_Media extends Tiger_Service_Service
         }
     }
 
+    /** Most items one `move` call takes. */
+    const MOVE_MAX = 500;
+
+    /**
+     * Move items to a library folder (TIGER-581).
+     *
+     * A folder is a label on the row, so a move changes `folder` and nothing else: the stored file, its
+     * URL and every page that uses it are untouched. Moving into a folder that doesn't exist yet creates
+     * it. All-or-nothing: if any id is unknown, deleted, a module-shipped (static) item, or outside the
+     * caller's scope, nothing moves.
+     *
+     * @param  array $params `media_ids[]` and `folder`
+     * @apiRequest Media_Form_Move
+     * @apiParam array media_ids required The items to move (up to 500).
+     * @apiParam string folder required The folder to move them into, e.g. `site/img`; '' = the root.
+     * @return void
+     */
+    public function move(array $params): void
+    {
+        if (!$this->_isAllowed('move')) { $this->_error('core.api.error.not_allowed'); return; }
+        $form = new Media_Form_Move();
+        if (!$form->isValid($params)) { $this->_formErrors($form); return; }
+
+        $folder = array_key_exists('folder', $params) ? Tiger_Model_Media::normalizeFolder($params['folder']) : null;
+        if ($folder === null) { $this->_error('media.error.folder'); return; }
+
+        $ids = array_values(array_unique(array_filter(
+            array_map(static function ($v) { return is_scalar($v) ? trim((string) $v) : ''; }, (array) ($params['media_ids'] ?? [])),
+            'strlen'
+        )));
+        if (!$ids) { $this->_error('media.error.move_none'); return; }
+        if (count($ids) > self::MOVE_MAX) { $this->_error('media.error.move_too_many'); return; }
+        foreach ($ids as $id) {
+            if (!$this->_ownedMedia($id)) { $this->_error('media.error.move_not_found', ['media_id' => $id]); return; }
+        }
+
+        try {
+            $moved = $this->_transaction(function () use ($ids, $folder) {
+                return (new Tiger_Model_Media())->moveItems($ids, $folder);
+            });
+            $this->_success(['moved' => count($ids), 'changed' => (int) $moved, 'folder' => $folder], 'media.moved');
+        } catch (Throwable $e) {
+            $this->_error(APPLICATION_ENV !== 'production' ? $e->getMessage() : 'core.api.error.general');
+        }
+    }
+
+    /**
+     * Move (or rename) a folder, with every folder beneath it (TIGER-581).
+     *
+     * `from=site/img to=assets/images` puts `site/img/a.png` in `assets/images` and `site/img/icons/b.png`
+     * in `assets/images/icons`. `to` may be '' (the root): the folder's contents move up and its
+     * subfolders come along. Only the items the caller's library lists move. Nothing moves when a resulting
+     * path would be unusable (too long or too deep).
+     *
+     * @param  array $params `from` and `to`
+     * @apiRequest Media_Form_MoveFolder
+     * @apiParam string from required The folder to move, e.g. `site/img`. Not the root.
+     * @apiParam string to required Where it goes, e.g. `assets/images`; '' = the root.
+     * @return void
+     */
+    public function moveFolder(array $params): void
+    {
+        if (!$this->_isAllowed('moveFolder')) { $this->_error('core.api.error.not_allowed'); return; }
+        $form = new Media_Form_MoveFolder();
+        if (!$form->isValid($params)) { $this->_formErrors($form); return; }
+
+        $from = Tiger_Model_Media::normalizeFolder($params['from'] ?? '');
+        $to   = array_key_exists('to', $params) ? Tiger_Model_Media::normalizeFolder($params['to']) : null;
+        if ($from === null || $from === '' || $to === null) { $this->_error('media.error.folder'); return; }
+        if ($from === $to) { $this->_error('media.error.folder_same'); return; }
+
+        $model = new Tiger_Model_Media();
+        $rows  = $model->folderTree($this->_orgScope(), $from);
+        if (!$rows) { $this->_error('media.error.folder_empty'); return; }
+
+        // Work out every destination first, so an unusable one stops the move before anything changes.
+        $byDest = [];
+        foreach ($rows as $r) {
+            $dest = Tiger_Model_Media::joinFolder($to, (string) substr((string) $r['folder'], strlen($from)));
+            if ($dest === null) { $this->_error('media.error.folder'); return; }
+            $byDest[$dest][] = (string) $r['media_id'];
+        }
+
+        try {
+            $this->_transaction(function () use ($model, $byDest) {
+                foreach ($byDest as $dest => $ids) { $model->moveItems($ids, (string) $dest); }
+            });
+            $this->_success(['moved' => count($rows), 'from' => $from, 'to' => $to], 'media.folder_moved');
+        } catch (Throwable $e) {
+            $this->_error(APPLICATION_ENV !== 'production' ? $e->getMessage() : 'core.api.error.general');
+        }
+    }
+
     /**
      * Soft-delete the row AND remove the stored bytes (+ variants).
      *

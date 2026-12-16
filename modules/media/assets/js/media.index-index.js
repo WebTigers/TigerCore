@@ -31,13 +31,100 @@ document.addEventListener('DOMContentLoaded', function () {
              + ' data-alt="'+esc(row.alt_text||'')+'"'
              + ' data-description="'+esc(row.description||'')+'"'
              + ' data-vis="'+esc(row.visibility||'public')+'"'
+             + ' data-folder="'+esc(row.folder||'')+'"'
              + ' data-filename="'+esc(row.filename||'')+'"'
              + ' data-can-delete="'+(row.can_delete?1:0)+'"';
     }
 
     var mode = 'list';
     var searchEl = document.getElementById('media-search'), kindEl = document.getElementById('media-kind'),
-        sizeEl = document.getElementById('media-size'), grid = document.getElementById('media-grid');
+        sizeEl = document.getElementById('media-size'), grid = document.getElementById('media-grid'),
+        folderEl = document.getElementById('media-folder');
+
+    // ---------- folders + selection (TIGER-581) ----------
+    // folderEl: '' = every folder, '/' = the library root, else a folder path. A folder is a label on the
+    // row, so "moving" is media/media/move (items) or moveFolder (a folder and what's under it).
+    var selected = {};   // media_id -> true, kept across pages; cleared when the view's filter changes
+    function currentFolder(){ return folderEl.value; }
+    function folderPath(){ var f = currentFolder(); return (f === '' || f === '/') ? '' : f; }
+    function selCount(){ return Object.keys(selected).length; }
+    function selectBox(row){
+        if (row.is_static) { return ''; }
+        return '<input type="checkbox" class="form-check-input media-select" value="'+esc(row.media_id)+'"'
+             + (selected[row.media_id] ? ' checked' : '')
+             + ' aria-label="'+esc(Tiger.t('selectItem', row.filename||''))+'">';
+    }
+    function updateSelectionUi(){
+        var n = selCount(), lab = document.getElementById('media-selected');
+        lab.hidden = n === 0; lab.textContent = n ? Tiger.t('selected', n) : '';
+        document.getElementById('media-move-btn').disabled = n === 0;
+    }
+    function clearSelection(){ selected = {}; var all = document.getElementById('media-select-all'); if (all) { all.checked = false; } updateSelectionUi(); }
+    document.addEventListener('change', function(e){
+        var b = e.target.closest('.media-select');
+        if (!b) { return; }
+        if (b.checked) { selected[b.value] = true; } else { delete selected[b.value]; }
+        updateSelectionUi();
+    });
+    document.getElementById('media-select-all').addEventListener('change', function(){
+        var on = this.checked;
+        document.querySelectorAll('#media-table .media-select').forEach(function(b){
+            b.checked = on; if (on) { selected[b.value] = true; } else { delete selected[b.value]; }
+        });
+        updateSelectionUi();
+    });
+
+    // The folder list comes back with every grid read (data.folders): refresh the filter, the suggestions
+    // the Move / Edit fields offer, and the breadcrumb.
+    var knownFolders = [];
+    function applyFolders(list){
+        if (!Array.isArray(list)) { return; }
+        // A parent with no files of its own (`site` when only `site/img` holds files) is still a folder you
+        // can open, so every ancestor of a listed folder is listed too.
+        var seen = {}, cur = currentFolder();
+        list.map(function(f){ return f.folder; }).concat((cur !== '' && cur !== '/') ? [cur] : []).forEach(function(f){
+            var path = '';
+            (f || '').split('/').forEach(function(p){ if (p === '') { return; } path = path ? path + '/' + p : p; seen[path] = true; });
+        });
+        knownFolders = Object.keys(seen).sort();
+        var opts = '<option value="">'+esc(Tiger.t('folderAll'))+'</option><option value="/">'+esc(Tiger.t('folderRoot'))+'</option>';
+        knownFolders.forEach(function(f){
+            var depth = f.split('/').length - 1;
+            opts += '<option value="'+esc(f)+'">'+'&nbsp;&nbsp;'.repeat(depth)+esc(f.split('/').pop())+'</option>';
+        });
+        folderEl.innerHTML = opts; folderEl.value = cur;
+        document.getElementById('media-folder-list').innerHTML = knownFolders.map(function(f){ return '<option value="'+esc(f)+'">'; }).join('');
+        renderCrumbs();
+    }
+    function renderCrumbs(){
+        var cur = currentFolder(), h = '<li class="breadcrumb-item'+(cur===''?' active':'')+'">'
+            + (cur==='' ? esc(Tiger.t('folderHome')) : '<a href="#" data-media-folder-go="">'+esc(Tiger.t('folderHome'))+'</a>') + '</li>';
+        if (cur === '/') { h += '<li class="breadcrumb-item active">'+esc(Tiger.t('folderRoot'))+'</li>'; }
+        else if (cur !== '') {
+            var parts = cur.split('/'), path = '';
+            parts.forEach(function(p, i){
+                path = path ? path + '/' + p : p;
+                h += (i === parts.length - 1)
+                    ? '<li class="breadcrumb-item active" aria-current="page">'+esc(p)+'</li>'
+                    : '<li class="breadcrumb-item"><a href="#" data-media-folder-go="'+esc(path)+'">'+esc(p)+'</a></li>';
+            });
+        }
+        document.getElementById('media-crumbs').innerHTML = h;
+        document.getElementById('media-rename-btn').hidden = (cur === '' || cur === '/');
+    }
+    function goFolder(f){
+        if (f !== '' && f !== '/' && knownFolders.indexOf(f) === -1) { knownFolders.push(f); }
+        var exists = Array.prototype.some.call(folderEl.options, function(o){ return o.value === f; });
+        if (!exists) { var o = document.createElement('option'); o.value = f; o.textContent = f; folderEl.appendChild(o); }
+        folderEl.value = f; clearSelection(); renderCrumbs(); refresh();
+    }
+    document.addEventListener('click', function(e){
+        var a = e.target.closest('[data-media-folder-go]');
+        if (!a) { return; }
+        e.preventDefault(); goFolder(a.getAttribute('data-media-folder-go'));
+    });
+    folderEl.addEventListener('change', function(){ clearSelection(); renderCrumbs(); refresh(); });
+    renderCrumbs();
 
     // ---------- List (DataTables) ----------
     function imgAnchor(row, imgSrc, cls){
@@ -48,16 +135,19 @@ document.addEventListener('DOMContentLoaded', function () {
         service: { module:'media', service:'media', action:'datatable' },
         order: [[1,'desc']],
         layout: { topEnd: null },   // drop DataTables' built-in search — the shared search header drives it
-        extraData: function(){ return { kind: kindEl.value, sources: currentSources() }; },
+        extraData: function(){ return { kind: kindEl.value, sources: currentSources(), folder: currentFolder() }; },
         columns: [
-            { data:null, orderable:false, className:'text-center', render:function(t,type,row){
-                if (row.kind==='image' && (row.small||row.thumb)) { return imgAnchor(row, row.small||row.thumb, 'class="rounded" style="max-width:180px;max-height:180px;width:auto;height:auto;object-fit:contain;cursor:zoom-in;"'); }
-                return '<span class="d-inline-flex align-items-center justify-content-center rounded bg-body-secondary text-body-secondary" style="width:64px;height:64px;">'+icon(row.kind)+'</span>'; } },
+            { data:null, orderable:false, render:function(t,type,row){
+                var thumb = (row.kind==='image' && (row.small||row.thumb))
+                    ? imgAnchor(row, row.small||row.thumb, 'class="rounded" style="max-width:180px;max-height:180px;width:auto;height:auto;object-fit:contain;cursor:zoom-in;"')
+                    : '<span class="d-inline-flex align-items-center justify-content-center rounded bg-body-secondary text-body-secondary" style="width:64px;height:64px;">'+icon(row.kind)+'</span>';
+                return '<div class="d-flex align-items-center gap-3"><span style="width:1rem;">'+selectBox(row)+'</span><div class="flex-grow-1 text-center">'+thumb+'</div></div>'; } },
             { data:'filename', render:function(t,type,row){ if(type!=='display')return t;
                 return '<div class="fw-semibold text-truncate" style="max-width:340px;">'+esc(row.filename||row.title||'(file)')+'</div>'
                      + (row.is_static
                          ? '<div class="small text-body-secondary text-truncate" style="max-width:340px;"><i class="fa-solid fa-palette me-1"></i>'+esc(row.source_name||'Theme')+' · read-only</div>'
-                         : (row.title && row.title!==row.filename ? '<div class="small text-body-secondary text-truncate" style="max-width:340px;">'+esc(row.title)+'</div>' : '')); } },
+                         : (row.title && row.title!==row.filename ? '<div class="small text-body-secondary text-truncate" style="max-width:340px;">'+esc(row.title)+'</div>' : '')
+                           + (currentFolder()==='' && row.folder ? '<div class="small text-body-secondary text-truncate" style="max-width:340px;"><a href="#" class="link-secondary text-decoration-none" data-media-folder-go="'+esc(row.folder)+'"><i class="fa-regular fa-folder me-1"></i>'+esc(row.folder)+'</a></div>' : '')); } },
             { data:'kind', render:function(t,type){ return type!=='display'?t:'<span class="badge text-bg-light">'+icon(t)+' '+esc(t)+'</span>'; } },
             { data:'file_size', render:function(t,type){ return type!=='display'?t:human(t); } },
             { data:null, orderable:false, searchable:false, className:'text-body-secondary text-nowrap', render:function(t,type,row){
@@ -77,6 +167,9 @@ document.addEventListener('DOMContentLoaded', function () {
         ]
     });
 
+    // Each grid read carries the library's folders.
+    $('#media-table').on('xhr.dt', function(e, settings, json){ if (json) { applyFolders(json.folders); } });
+
     // ---------- Grid (vanilla) ----------
     var gRows = [], gOffset = 0, gTotal = 0, GLEN = 60, gBusy = false;
     function variantSrc(row){ var m={thumbnail:'thumb',small:'small',medium:'medium',large:'large'}; return row[m[sizeEl.value]] || row.thumb || row.url; }
@@ -91,6 +184,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var badge = row.is_static ? '<span class="media-tile-badge" title="Shipped by '+esc(row.source_name||'a theme')+' — read-only">'+esc(row.source_name||'Theme')+'</span>' : '';
         var name = '<div class="media-tile-name" title="'+esc(row.filename||'')+'">'+esc(row.title||row.filename||'')+'</div>';
         var cls  = 'media-tile'+(row.is_static?' media-tile-static':'');
+        if (!row.is_static) { badge += '<label class="media-tile-check">'+selectBox(row)+'</label>'; }
         if (row.kind==='image'){
             return '<div class="'+cls+'" data-media-id="'+esc(row.media_id)+'">'
                  + '<a href="'+esc(row.large||row.url)+'" data-tiger-lightbox="media" data-type="image" data-caption="'+esc(row.title||row.filename||'')+'">'
@@ -146,11 +240,13 @@ document.addEventListener('DOMContentLoaded', function () {
         if (reset) { gOffset = 0; gRows = []; }
         var body = new URLSearchParams({ module:'media', service:'media', method:'datatable', draw:1, start:gOffset, length:GLEN });
         body.set('search[value]', searchEl.value); body.set('kind', kindEl.value); body.set('sources', currentSources());
+        body.set('folder', currentFolder());
         fetch('/api', { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:body })
             .then(function(r){ return r.json(); })
             .then(function(res){
                 gBusy = false;
                 if (!res || res.result!==1 || !res.data) { return; }
+                applyFolders(res.data.folders);
                 gTotal = res.data.recordsFiltered || 0;
                 gRows = gRows.concat(res.data.data || []);
                 gOffset = gRows.length;
@@ -163,8 +259,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // ---------- shared toolbar + view toggle ----------
     function refresh(){ if (mode==='grid') { gridFetch(true); } else { table.ajax.reload(null,false); } }
     var t;
-    searchEl.addEventListener('input', function(){ clearTimeout(t); t=setTimeout(function(){ if(mode==='grid') gridFetch(true); else table.search(searchEl.value).draw(); }, 250); });
-    kindEl.addEventListener('change', function(){ if(mode==='grid') gridFetch(true); else table.ajax.reload(); });
+    searchEl.addEventListener('input', function(){ clearTimeout(t); t=setTimeout(function(){ clearSelection(); if(mode==='grid') gridFetch(true); else table.search(searchEl.value).draw(); }, 250); });
+    kindEl.addEventListener('change', function(){ clearSelection(); if(mode==='grid') gridFetch(true); else table.ajax.reload(); });
 
     // ---------- source filter (Uploads + each active module's static media) ----------
     // The `sources` param: '' when everything is checked (no filter), 'none' when nothing is, else a
@@ -217,6 +313,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('media-edit-alt').value     = b.getAttribute('data-alt') || '';
         document.getElementById('media-edit-description').value = b.getAttribute('data-description') || '';
         document.getElementById('media-edit-vis').value     = b.getAttribute('data-vis') || 'public';
+        document.getElementById('media-edit-folder').value  = b.getAttribute('data-folder') || '';
         document.getElementById('media-edit-name').textContent = b.getAttribute('data-filename') || '';
         document.getElementById('media-edit-delete').hidden = b.getAttribute('data-can-delete') !== '1';
         editFb.innerHTML = '';
@@ -231,6 +328,7 @@ document.addEventListener('DOMContentLoaded', function () {
             alt_text:   document.getElementById('media-edit-alt').value,
             description: document.getElementById('media-edit-description').value,
             visibility: document.getElementById('media-edit-vis').value,
+            folder:     document.getElementById('media-edit-folder').value,
             _csrf:      mediaCsrf() });
         TigerButton.run(this, function(){
             return fetch('/api', { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:body }).then(function(r){ return r.json(); });
@@ -262,6 +360,55 @@ document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('click', function(e){
         var b = e.target.closest('[data-media-delete]');
         if (b) { deleteMedia(b.getAttribute('data-media-delete'), b); }
+    });
+
+    // ---------- move the selection / rename the current folder (TIGER-581) ----------
+    var moveModalEl = document.getElementById('media-move-modal');
+    var moveModal   = (moveModalEl && window.bootstrap) ? new bootstrap.Modal(moveModalEl) : null;
+    var moveFb      = document.getElementById('media-move-feedback');
+    function post(params){
+        var body = new URLSearchParams();
+        Object.keys(params).forEach(function(k){
+            if (Array.isArray(params[k])) { params[k].forEach(function(v){ body.append(k+'[]', v); }); } else { body.set(k, params[k]); }
+        });
+        body.set('module', 'media'); body.set('service', 'media'); body.set('_csrf', mediaCsrf());
+        return fetch('/api', { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:body }).then(function(r){ return r.json(); });
+    }
+    document.getElementById('media-move-btn').addEventListener('click', function(){
+        var n = selCount(); if (!n) { return; }
+        document.getElementById('media-move-title').textContent = Tiger.t('moveTitle', n);
+        document.getElementById('media-move-folder').value = folderPath();
+        moveFb.innerHTML = '';
+        if (moveModal) { moveModal.show(); }
+    });
+    moveModalEl.addEventListener('shown.bs.modal', function(){ var i = document.getElementById('media-move-folder'); i.focus(); i.select(); });
+    document.getElementById('media-move-folder').addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); document.getElementById('media-move-save').click(); } });
+    document.getElementById('media-move-save').addEventListener('click', function(){
+        var ids = Object.keys(selected), dest = document.getElementById('media-move-folder').value;
+        TigerButton.run(this, function(){ return post({ method:'move', media_ids:ids, folder:dest }); })
+        .then(function(res){
+            if (res && res.result===1) {
+                if (moveModal) { moveModal.hide(); }
+                TigerDOM.toast(Tiger.t('moved', res.data.moved, res.data.folder || Tiger.t('folderRoot')), { type:'success' });
+                clearSelection(); refresh(); return;
+            }
+            moveFb.innerHTML=''; ((res&&res.messages)||[]).forEach(function(m){ TigerDOM.notify(moveFb, m.message, { type:m.class }); });
+        }).catch(function(){ TigerDOM.notify(moveFb, Tiger.t('networkError'), { type:'error' }); });
+    });
+    document.getElementById('media-rename-btn').addEventListener('click', function(){
+        var from = folderPath(), btn = this; if (!from) { return; }
+        TigerModal.prompt({ title: Tiger.t('renameTitle'), label: Tiger.t('renameField'), value: from, help: Tiger.t('renameHelp'), confirmLabel: Tiger.t('renameConfirm') })
+        .then(function(to){
+            if (to === null || to.trim() === from) { return; }
+            TigerButton.run(btn, function(){ return post({ method:'moveFolder', from:from, to:to }); })
+            .then(function(res){
+                if (res && res.result===1) {
+                    TigerDOM.toast(Tiger.t('folderMoved', res.data.moved), { type:'success' });
+                    goFolder(res.data.to === '' ? '/' : res.data.to); return;
+                }
+                ((res&&res.messages)||[]).forEach(function(m){ TigerDOM.toast(m.message, { type:m.class || 'error' }); });
+            }).catch(function(){ TigerDOM.toast(Tiger.t('networkError'), { type:'error' }); });
+        });
     });
 
     // ---------- copy URL to clipboard (delegated) — a brief "Copied!" popper over the button ----------
@@ -347,6 +494,7 @@ document.addEventListener('DOMContentLoaded', function () {
             prepare: function (item, fd) {
                 fd.set('visibility', visEl.value);                       // dynamic — read at send time
                 fd.set('_csrf', mediaCsrf());                            // the media write token (TIGER-581)
+                if (folderPath() !== '') { fd.set('folder', folderPath()); }   // uploads land in the folder you're viewing
                 if (MEDIA_CLIENT_THUMB && item.isImage) {
                     return makeThumb(item.file, MEDIA_THUMB_PX).then(function (blob) { if (blob) { fd.append('thumbnail', blob, 'thumb.jpg'); } });
                 }

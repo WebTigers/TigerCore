@@ -136,6 +136,13 @@ names trimmed; `..`, control characters, invalid UTF-8, a name over 100 characte
 (`<org>/<kind>/<base>.<ext>`) never contains it, so moving an item (`update` with `folder`) touches one row.
 
 - `upload` and `fetchUrl` take `folder`; `update` takes `folder` to move an item.
+- `move` (`media_ids[]`, `folder`) moves up to 500 items at once, all or nothing — an unknown, static or
+  out-of-scope id moves none. `moveFolder` (`from`, `to`) moves a folder and every folder beneath it
+  (`site/img/icons` → `<to>/icons`); `to=''` lifts the contents to the root. Only items the caller's library
+  lists move, and every destination is checked before anything changes. Neither touches a stored file or URL.
+- The Library screen: a folder filter + breadcrumb, row/tile checkboxes, **Move to…** (a folder field with the
+  existing folders suggested), **Rename folder** for the open folder, a Folder field in Edit, and uploads land
+  in the folder being viewed.
 - `datatable` takes `folder` (`/` = the root) and always returns `data.folders` — every folder with its direct
   item count (`Tiger_Model_Media::folders`). Module-shipped media have no folder and drop out of a filtered grid.
 

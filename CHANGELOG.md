@@ -6,6 +6,17 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.82.0] — 2026-12-16
+
+### Added — moving files between folders (TIGER-581)
+- **`media/media/move`** (`media_ids[]`, `folder`): move up to 500 items to a folder, all or nothing.
+- **`media/media/moveFolder`** (`from`, `to`): move or rename a folder with every folder beneath it; `to=''`
+  lifts its contents to the root. Destinations are validated before anything changes.
+- `Tiger_Model_Media::moveItems` / `folderTree`; `Media_Form_Move` / `Media_Form_MoveFolder` (media write CSRF).
+- **Media Library screen:** a folder filter and breadcrumb, checkboxes on rows and tiles, **Move to…** and
+  **Rename folder**, a Folder field in the Edit modal, and uploads go into the folder being viewed. A move only
+  relabels the item; its file and URL never change.
+
 ## [1.81.0] — 2026-12-16
 
 ### Added — library folders and unpacking a zip (TIGER-581)

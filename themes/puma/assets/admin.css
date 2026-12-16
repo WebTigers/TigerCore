@@ -247,6 +247,10 @@ body {
 .media-tile:hover .media-tile-copy { opacity:1; }
 .media-tile-copy:hover { background:var(--bs-primary); }
 .media-tile-copy[disabled] { background:rgba(var(--bs-success-rgb),.9); cursor:default; opacity:1; }
+/* Select a tile for Move (TIGER-581): shown on hover, and stays shown once ticked. */
+.media-tile-check { position:absolute; top:.3rem; left:.3rem; display:flex; margin:0; padding:.2rem; border-radius:.35rem; background:rgba(0,0,0,.45); line-height:1; opacity:0; transition:opacity .1s; cursor:pointer; }
+.media-tile:hover .media-tile-check, .media-tile-check:has(:checked), .media-tile-check:focus-within { opacity:1; }
+.media-tile-check .form-check-input { margin:0; cursor:pointer; }
 /* "Copied!" confirmation popper (Copy-URL action) — floats just above the button, fades out */
 .media-copied-pop { position:absolute; transform:translate(-50%,-100%); margin-top:-6px; background:var(--bs-emphasis-color); color:var(--bs-body-bg); font-size:.72rem; font-weight:500; line-height:1; padding:.3rem .5rem; border-radius:.35rem; white-space:nowrap; pointer-events:none; opacity:0; transition:opacity .15s ease, margin-top .15s ease; z-index:2000; box-shadow:0 2px 8px rgba(0,0,0,.25); }
 .media-copied-pop.show { opacity:1; margin-top:-10px; }
