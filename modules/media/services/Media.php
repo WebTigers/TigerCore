@@ -32,23 +32,185 @@ class Media_Service_Media extends Tiger_Service_Service
             $this->_error('media.error.upload'); return;
         }
 
-        $original = (string) $file['name'];
-        $tmp      = (string) $file['tmp_name'];
-        $size     = (int) $file['size'];
-        $ext      = strtolower((string) pathinfo($original, PATHINFO_EXTENSION));
+        $thumb = (isset($_FILES['thumbnail']) && is_uploaded_file((string) $_FILES['thumbnail']['tmp_name']))
+            ? (string) $_FILES['thumbnail']['tmp_name'] : null;
+
+        $out = $this->_ingest((string) $file['tmp_name'], (string) $file['name'], (int) $file['size'], $params, $thumb);
+        if (isset($out['error'])) { $this->_error($out['error']); return; }
+        $this->_success(['media' => $out['media']], 'media.uploaded');
+    }
+
+    /**
+     * Download a file from a public URL into the library — the agent's upload path (TIGER-579).
+     *
+     * An agent working in a browser, or holding only a Bearer token, has no way to put a local file into
+     * a multipart `upload`. This takes a URL instead: the server downloads it and runs it through the
+     * same pipeline as `upload` — the size cap, the type allow-list, the MIME sniff, scanning, the org's
+     * storage key, variants — and returns the same `{media}` envelope. The fetch itself refuses anything
+     * that is not a public http(s) address on port 80/443 (loopback, private, link-local and the cloud
+     * metadata service included), re-checks every redirect, pins the connection to the checked address,
+     * and stops the download the moment it passes the size cap (`Tiger_Media_Fetch`).
+     *
+     * Retry-safe: the same bytes already in this org's library come back as that row with
+     * `existing: true`, not a second copy.
+     *
+     * Send `urls` (up to 10) instead of `url` to fetch several in one call; the reply is then
+     * `{items: [{url, result, media | message}]}`, one per URL, in order.
+     *
+     * @param  array $params `url` or `urls[]`, optional `visibility`
+     * @apiRequest Media_Form_Fetch
+     * @apiParam string url An absolute http(s) URL to download.
+     * @apiParam array urls Up to 10 URLs to download in one call (instead of `url`).
+     * @apiParam string(public|private) visibility Who may fetch the stored file; default public.
+     * @return void
+     */
+    public function fetchUrl(array $params): void
+    {
+        if (!$this->_isAllowed('fetchUrl')) { $this->_error('core.api.error.not_allowed'); return; }
+        $form = new Media_Form_Fetch();   // downloads + stores a file — CSRF like every media write
+        if (!$form->isValid($params)) { $this->_formErrors($form); return; }
+
+        if (isset($params['urls'])) {
+            $urls = array_values(array_filter(array_map('strval', (array) $params['urls']),
+                static function ($u) { return trim($u) !== ''; }));
+            if (!$urls) { $this->_error('media.error.fetch_url'); return; }
+            if (count($urls) > self::FETCH_BATCH_MAX) { $this->_error('media.error.fetch_batch'); return; }
+
+            $items = [];
+            $ok    = 0;
+            foreach ($urls as $url) {
+                $out = $this->_fetchOne(trim($url), $params);
+                if (isset($out['error'])) {
+                    $items[] = ['url' => $url, 'result' => 0, 'message' => $this->_translate($out['error'])];
+                } else {
+                    $ok++;
+                    $items[] = ['url' => $url, 'result' => 1, 'media' => $out['media'], 'existing' => $out['existing']];
+                }
+            }
+            if ($ok === 0) { $this->_error('media.error.fetch_none', ['items' => $items]); return; }
+            $this->_success(['items' => $items], 'media.fetched');
+            return;
+        }
+
+        $url = trim((string) ($params['url'] ?? ''));
+        if ($url === '') { $this->_error('media.error.fetch_url'); return; }
+        $out = $this->_fetchOne($url, $params);
+        if (isset($out['error'])) { $this->_error($out['error']); return; }
+        $this->_success(['media' => $out['media'], 'existing' => $out['existing']], 'media.fetched');
+    }
+
+    /** Most URLs one fetchUrl call takes — each is a download of up to the size cap. */
+    const FETCH_BATCH_MAX = 10;
+
+    /** Fetch reasons (Tiger_Media_Fetch) → the message key the caller sees. */
+    const FETCH_ERRORS = [
+        'url'       => 'media.error.fetch_url',
+        'blocked'   => 'media.error.fetch_blocked',
+        'dns'       => 'media.error.fetch_dns',
+        'redirects' => 'media.error.fetch_redirects',
+        'too_large' => 'media.error.too_large',
+        'http'      => 'media.error.fetch_http',
+        'network'   => 'media.error.fetch_network',
+    ];
+
+    /** A sniffed MIME type → the extension to store it under, when the URL's own name has none usable. */
+    const MIME_EXTENSIONS = [
+        'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp',
+        'image/avif' => 'avif', 'image/svg+xml' => 'svg', 'image/bmp' => 'bmp', 'image/tiff' => 'tif',
+        'application/pdf' => 'pdf', 'video/mp4' => 'mp4', 'video/webm' => 'webm',
+        'audio/mpeg' => 'mp3', 'audio/ogg' => 'ogg', 'audio/wav' => 'wav', 'application/zip' => 'zip',
+    ];
+
+    /**
+     * Download one URL and ingest it.
+     *
+     * @return array ['media' => presented row, 'existing' => bool] or ['error' => message key]
+     */
+    protected function _fetchOne(string $url, array $params): array
+    {
+        $got = $this->_fetcher()->fetch($url);
+        if (empty($got['ok'])) {
+            return ['error' => self::FETCH_ERRORS[$got['error'] ?? ''] ?? 'media.error.fetch_network'];
+        }
+
+        $tmp = (string) $got['path'];
+        try {
+            // Name the file: the URL's (or Content-Disposition's) name when its extension is allowed, else
+            // the base name plus the extension of what the bytes actually are (a `photo.php?id=3` that
+            // serves a JPEG is stored as `photo.jpg`; one that serves HTML is refused as a type).
+            $name = (string) $got['filename'];
+            $ext  = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
+            if ($ext === '' || !Tiger_Model_Media::classify($ext)['allowed']) {
+                $sniffed = self::MIME_EXTENSIONS[$this->_mime($tmp, $ext)] ?? '';
+                if ($sniffed === '') { return ['error' => 'media.error.type']; }
+                $base = (string) pathinfo($name, PATHINFO_FILENAME);
+                $name = ($base !== '' ? $base : 'download') . '.' . $sniffed;
+            }
+
+            // Retry-safe: the same bytes already in this org's library → that row, not a duplicate.
+            $checksum = @hash_file('sha256', $tmp) ?: '';
+            if ($checksum !== '') {
+                $existing = (new Tiger_Model_Media())->getByChecksum($checksum, $this->_orgId());
+                if ($existing) { return ['media' => $this->_present($existing), 'existing' => true]; }
+            }
+
+            $out = $this->_ingest($tmp, $name, (int) $got['size'], $params, null);
+            if (isset($out['error'])) { return $out; }
+            return ['media' => $out['media'], 'existing' => false];
+        } finally {
+            @unlink($tmp);
+        }
+    }
+
+    /**
+     * The downloader (a seam: tests substitute one that never touches the network).
+     *
+     * @return Tiger_Media_Fetch
+     */
+    protected function _fetcher()
+    {
+        return new Tiger_Media_Fetch($this->_cfgInt('max_upload', 52428800));
+    }
+
+    /** A message key in the caller's language (for per-item batch results). */
+    protected function _translate(string $key): string
+    {
+        try {
+            return Zend_Registry::isRegistered('Zend_Translate')
+                ? (string) Zend_Registry::get('Zend_Translate')->translate($key) : $key;
+        } catch (Throwable $e) {
+            return $key;
+        }
+    }
+
+    /**
+     * The one store pipeline behind `upload` and `fetchUrl`: size cap → type allow-list → MIME sniff →
+     * scan → storage key → put → row → variants. The caller owns `$path` (and deletes a temp file).
+     *
+     * @param  string      $path     the file on disk
+     * @param  string      $original its original name (drives the extension, the title and the key)
+     * @param  int         $size     its size in bytes
+     * @param  array       $params   the message (`visibility`)
+     * @param  string|null $thumb    a client-made thumbnail on disk (upload's no-GD fallback)
+     * @return array       ['media' => presented row] or ['error' => message key]
+     */
+    protected function _ingest(string $path, string $original, int $size, array $params, ?string $thumb): array
+    {
+        $tmp = $path;
+        $ext = strtolower((string) pathinfo($original, PATHINFO_EXTENSION));
 
         $max = $this->_cfgInt('max_upload', 52428800);
-        if ($size > $max) { $this->_error('media.error.too_large'); return; }
+        if ($size > $max) { return ['error' => 'media.error.too_large']; }
 
         $class = Tiger_Model_Media::classify($ext);
-        if (!$class['allowed']) { $this->_error('media.error.type'); return; }
+        if (!$class['allowed']) { return ['error' => 'media.error.type']; }
 
         $mime = $this->_mime($tmp, $ext);
 
         // Optional pre-store scanning (ClamAV virus + AI image review) — config-gated, off
-        // by default. Infected / over-threshold rejects the upload; nothing is stored.
+        // by default. Infected / over-threshold rejects the file; nothing is stored.
         $scan       = (new Tiger_Media_Scan())->preStore($tmp, $mime, $class['kind']);
-        if (!$scan['ok']) { $this->_error($scan['message']); return; }
+        if (!$scan['ok']) { return ['error' => $scan['message']]; }
         $scanStatus = $scan['status'];
         $scanMeta   = $scan['meta'] ?: null;
 
@@ -75,7 +237,7 @@ class Media_Service_Media extends Tiger_Service_Service
         try {
             Tiger_Media_Storage::disk($disk)->put($key, $tmp, $visibility, $mime);
         } catch (Throwable $e) {
-            $this->_error(APPLICATION_ENV !== 'production' ? $e->getMessage() : 'core.api.error.general'); return;
+            return ['error' => APPLICATION_ENV !== 'production' ? $e->getMessage() : 'core.api.error.general'];
         }
 
         $dims = ($class['kind'] === Tiger_Model_Media::KIND_IMAGE) ? @getimagesize($tmp) : false;
@@ -102,23 +264,23 @@ class Media_Service_Media extends Tiger_Service_Service
             ]);
         } catch (Throwable $e) {
             Tiger_Media_Storage::disk($disk)->delete($key, $visibility);   // don't orphan the bytes
-            $this->_error(APPLICATION_ENV !== 'production' ? $e->getMessage() : 'core.api.error.general'); return;
+            return ['error' => APPLICATION_ENV !== 'production' ? $e->getMessage() : 'core.api.error.general'];
         }
 
-        // Variants: server-side (GD) when available + enabled, else a browser-made thumbnail
-        // (posted as $_FILES['thumbnail']). Failure here is non-fatal — the original is safe.
+        // Variants: server-side (GD) when available + enabled, else a browser-made thumbnail.
+        // Failure here is non-fatal — the original is safe.
         try {
             $media = $model->findById($id)->toArray();
             if (Tiger_Media_Image::supports($mime) && $this->_serverEnabled()) {
                 $this->_makeServerVariants($model, $id, $media, $tmp, $mime);
-            } elseif (isset($_FILES['thumbnail']) && is_uploaded_file((string) $_FILES['thumbnail']['tmp_name'])) {
-                $this->_storeThumbnail($model, $id, $media, (string) $_FILES['thumbnail']['tmp_name']);
+            } elseif ($thumb !== null) {
+                $this->_storeThumbnail($model, $id, $media, $thumb);
             }
         } catch (Throwable $e) {
-            // keep the upload; variants are best-effort
+            // keep the file; variants are best-effort
         }
 
-        $this->_success(['media' => $this->_present($model->findById($id))], 'media.uploaded');
+        return ['media' => $this->_present($model->findById($id))];
     }
 
     /**
