@@ -9,6 +9,30 @@
  */
 class System_Bootstrap extends Zend_Application_Module_Bootstrap
 {
+    /**
+     * The core "TigerHosting" dashboard card (System_Widget_Hosting), on every install, admins only. The
+     * TigerHosting module registers its own customer-facing card under the same id; whichever module
+     * bootstraps first, that one wins: this skips when the id is taken, and the module's replaces it.
+     */
+    protected function _initHostingWidget()
+    {
+        if (method_exists($this, 'getResourceLoader') && $this->getResourceLoader()) {
+            $this->getResourceLoader()->addResourceType('widget', 'widgets', 'Widget');
+        }
+        if (class_exists('Tiger_Dashboard') && Tiger_Dashboard::get('hosting.account') === null) {
+            Tiger_Dashboard::registerWidget([
+                'id'       => 'hosting.account',
+                'module'   => 'system',
+                'title'    => 'TigerHosting',
+                'icon'     => 'fa-server',
+                'widget'   => 'System_Widget_Hosting',
+                'resource' => 'System_SettingsController',   // admins: a site's own customers never see it
+                'width'    => 1,
+                'order'    => 15,
+            ]);
+        }
+    }
+
     /** Contribute the System page to the admin Settings tree (ACL-gated in the menu). */
     protected function _initAdminSettings()
     {

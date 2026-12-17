@@ -27,6 +27,13 @@ return [
     'system.module.conflict_switched' => 'Module activated — the conflicting module was deactivated.',
     'system.settings.saved'     => 'Settings saved.',
     'system.dashboard.saved'    => 'Dashboard layout saved.',
+    // The core "TigerHosting" dashboard card (System_Widget_Hosting).
+    'system.hosting.none_title'   => 'No hosting yet?',
+    'system.hosting.none_body'    => 'A fully-managed Tiger site, live in about a minute.',
+    'system.hosting.none_link'    => 'See hosting plans',
+    'system.hosting.hosted_title' => 'Hosted on TigerHosting',
+    'system.hosting.hosted_body'  => 'Domains, email, SSL and backups are in your control panel.',
+    'system.hosting.hosted_link'  => 'Open your control panel',
     'system.update.done'          => 'Updates applied.',
     'system.update.none_selected' => 'Select at least one update to apply.',
     'system.acl.unavailable'      => 'The ACL engine isn\'t available in this request.',
