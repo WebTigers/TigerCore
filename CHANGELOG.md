@@ -6,6 +6,15 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.85.0] — 2026-12-17
+
+### Added — a "Filter menu" box in the admin sidebar
+- Type to narrow the admin menu, sublinks included: a parent that matches shows all its sublinks, otherwise
+  a parent shows (opened) with only its matching ones — "payment" gives Billing › Payments. Matches are
+  highlighted, case- and accent-insensitive. Escape or the clear button puts the menu back exactly as it was;
+  Enter opens the first match and the arrow keys walk the results. Client-side only, no request. Drag-to-reorder
+  pauses while a filter is active.
+
 ## [1.84.0] — 2026-12-17
 
 ### Added — a TigerHosting card on every install's dashboard
