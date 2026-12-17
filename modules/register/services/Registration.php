@@ -185,10 +185,13 @@ class Register_Service_Registration extends Tiger_Service_Service
         }
         if (!function_exists('curl_init')) { return null; }
 
+        // A User-Agent is required: the registry sits behind a WAF whose managed rules refuse a request
+        // without one (PHP's curl sends none by default), which surfaced as "network unreachable".
         $ch = curl_init(rtrim($url, '/') . '/api');
         curl_setopt_array($ch, [
             CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query($message), CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 8, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_USERAGENT => 'Tiger_Register/' . Tiger_Version::VERSION,
         ]);
         $body = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);

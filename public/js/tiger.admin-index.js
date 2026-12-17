@@ -41,6 +41,25 @@
     function debounce(fn, ms) { var t; return function () { clearTimeout(t); t = setTimeout(fn, ms); }; }
     window.addEventListener('resize', debounce(function () { grid.refreshItems().layout(); }, 150));
 
+    // A widget owns its body and can change its own height at any time (an error line, a loaded list,
+    // a form step). Watch every card and repack the masonry when one changes size, batched to one
+    // layout per frame. Muuri moves items with transforms, never resizes them, so this can't loop.
+    if (window.ResizeObserver) {
+        var changed = [], queued = false;
+        var watcher = new ResizeObserver(function (entries) {
+            entries.forEach(function (en) { if (changed.indexOf(en.target) < 0) { changed.push(en.target); } });
+            if (queued) { return; }
+            queued = true;
+            requestAnimationFrame(function () {
+                queued = false;
+                var mItems = grid.getItems(changed);   // hidden (d-none) widgets aren't grid items: skipped
+                changed = [];
+                if (mItems.length) { grid.refreshItems(mItems).layout(); }
+            });
+        });
+        el.querySelectorAll('.dash-item').forEach(function (it) { watcher.observe(it); });
+    }
+
     // Seed each body's open/closed state for TigerDOM (server renders collapsed ones display:none).
     el.querySelectorAll('.dash-body').forEach(function (body) { body.__tgOpen = (body.style.display !== 'none'); });
 
