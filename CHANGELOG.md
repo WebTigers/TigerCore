@@ -6,6 +6,19 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.84.0] — 2026-12-17
+
+### Added — a TigerHosting card on every install's dashboard
+- `System_Widget_Hosting` (id `hosting.account`, admins only). A site hosted on TigerHosting links to its
+  control panel; any other site gets "No hosting yet?" and a link to the hosting plans. On the TigerHosting
+  control plane the hosting module's own customer card keeps the id.
+
+### Fixed
+- The dashboard repacks when a widget changes height on its own. A grown card (the registration error, say)
+  no longer overlaps the card below it.
+- Site registration always failed with "The Tiger network is unreachable": the registry's firewall refuses a
+  request with no User-Agent, and the call sent none. It now identifies itself as `Tiger_Register/<version>`.
+
 ## [1.83.1] — 2026-12-16
 
 ### Fixed — agents could not find the ready-made public forms (TIGER-583)
