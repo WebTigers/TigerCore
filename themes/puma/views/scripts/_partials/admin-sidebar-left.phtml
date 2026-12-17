@@ -30,7 +30,26 @@
 
     <div class="tiger-sidebar-title"><?= $this->escape($this->t('theme.admin.navigation')) ?></div>
 
+    <?php /* Filter box: client-side only (tiger.admin-nav-filter.js), no request. Carries
+             .tiger-nav-label so it hides with the labels when the rail is collapsed to icons. */ ?>
+    <div class="tiger-nav-filter tiger-nav-label" role="search">
+        <i class="fa-solid fa-magnifying-glass tiger-nav-filter-icon" aria-hidden="true"></i>
+        <input type="search" class="tiger-nav-filter-input" data-tiger-nav-filter
+               placeholder="<?= $this->escape($this->t('theme.admin.nav_filter.placeholder')) ?>"
+               aria-label="<?= $this->escape($this->t('theme.admin.nav_filter.label')) ?>"
+               autocomplete="off" spellcheck="false">
+        <button type="button" class="tiger-nav-filter-clear" hidden
+                aria-label="<?= $this->escape($this->t('theme.admin.nav_filter.clear')) ?>">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+    </div>
+
     <?= $this->render('_partials/admin-menu.phtml') ?>
+
+    <div class="tiger-nav-filter-empty tiger-nav-label" role="status" hidden>
+        <i class="fa-solid fa-compass" aria-hidden="true"></i>
+        <span><?= $this->escape($this->t('theme.admin.nav_filter.empty')) ?></span>
+    </div>
 
     <div class="tiger-sidebar-footer tiger-nav-label">
         <small class="text-secondary"><?= $this->escape($this->t('theme.admin.title')) ?></small>

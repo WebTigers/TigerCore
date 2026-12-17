@@ -99,6 +99,8 @@ jobs:
         run: node tests/js/tiger.button.test.js
       - name: TigerModal chained dialogs
         run: node tests/js/tiger.modal.test.js
+      - name: Admin sidebar menu filter
+        run: node tests/js/tiger.admin-nav-filter.test.js
 
   # Needs a database — one PHP version is enough; the schema, not the interpreter, is under test.
   integration:
