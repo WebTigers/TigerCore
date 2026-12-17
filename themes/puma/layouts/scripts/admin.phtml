@@ -169,6 +169,9 @@ $_dtLang = [
 <!-- Per-user drag-to-reorder for the admin sidebar (SortableJS, vendored). -->
 <script src="<?= $this->asset($this->themeAssets . '/js/vendor/Sortable.min.js') ?>"></script>
 <script src="<?= $this->asset($this->themeAssets . '/js/tiger.admin-nav.js') ?>" defer></script>
+<!-- Sidebar "Filter menu" box — client-side show/hide over the rendered menu. After admin-nav.js so
+     it can pause the drag-to-reorder while a filter is active. -->
+<script src="<?= $this->asset($this->themeAssets . '/js/tiger.admin-nav-filter.js') ?>" defer></script>
 <?php if (!empty($this->setPasswordForm)): ?>
 <!-- "Set a password" prompt for a signed-in user with none (TIGER-573). -->
 <script src="<?= $this->asset($this->themeAssets . '/js/tiger.set-password.js') ?>" defer></script>

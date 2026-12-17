@@ -93,6 +93,51 @@ body {
 .tiger-nav li.sortable-chosen { background: color-mix(in srgb, var(--bs-primary) 12%, transparent); }
 .tiger-nav li.sortable-ghost { opacity: .45; }
 
+/* Sidebar "Filter menu" box (tiger.admin-nav-filter.js). A quiet field that sits in the rail's own
+   surface until focused, then lifts with the primary focus ring. */
+.tiger-nav-filter { position: relative; margin: .15rem .85rem .4rem; }
+.tiger-nav-filter-icon {
+    position: absolute; left: .7rem; top: 50%; transform: translateY(-50%);
+    font-size: .8rem; color: var(--bs-secondary-color); pointer-events: none; transition: color .15s ease;
+}
+.tiger-nav-filter-input {
+    width: 100%; height: 2.1rem; padding: 0 2rem 0 2rem;
+    font-size: .875rem; color: var(--bs-body-color);
+    background: color-mix(in srgb, var(--bs-secondary-bg) 70%, transparent);
+    border: 1px solid transparent; border-radius: .55rem; outline: 0;
+    transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.tiger-nav-filter-input::placeholder { color: var(--bs-secondary-color); opacity: .85; }
+.tiger-nav-filter-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.tiger-nav-filter-input:hover { border-color: var(--bs-border-color); }
+.tiger-nav-filter-input:focus {
+    background: var(--bs-body-bg); border-color: color-mix(in srgb, var(--bs-primary) 55%, transparent);
+    box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--bs-primary) 18%, transparent);
+}
+.tiger-nav-filter:focus-within .tiger-nav-filter-icon { color: var(--bs-primary); }
+.tiger-nav-filter-clear {
+    position: absolute; right: .3rem; top: 50%; transform: translateY(-50%);
+    width: 1.5rem; height: 1.5rem; display: grid; place-items: center;
+    padding: 0; border: 0; border-radius: 50%; font-size: .75rem;
+    color: var(--bs-secondary-color); background: transparent; transition: background-color .15s ease, color .15s ease;
+}
+.tiger-nav-filter-clear:hover { color: var(--bs-emphasis-color); background: var(--bs-secondary-bg); }
+.tiger-nav-filter-clear[hidden] { display: none; }
+/* Results: matched rows ease in, the matched text is tinted (not a yellow highlighter). */
+.tiger-nav.is-filtering li:not([hidden]) { animation: tiger-nav-hit-in .16s ease both; }
+.tiger-nav-hit {
+    padding: 0 .05em; border-radius: .2rem; color: var(--bs-emphasis-color); font-weight: 600;
+    background: color-mix(in srgb, var(--bs-primary) 20%, transparent);
+}
+.tiger-nav-filter-empty {
+    display: flex; flex-direction: column; align-items: center; gap: .45rem;
+    padding: 1.5rem 1.15rem; text-align: center; font-size: .85rem; color: var(--bs-secondary-color);
+}
+.tiger-nav-filter-empty i { font-size: 1.25rem; opacity: .6; }
+.tiger-sidebar-left .tiger-nav-filter-empty[hidden] { display: none; }  /* beats the mobile display:revert on .tiger-nav-label */
+@keyframes tiger-nav-hit-in { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tiger-nav.is-filtering li:not([hidden]) { animation: none; } }
+
 /* --- Right aside ----------------------------------------------------------- */
 .tiger-sidebar-right {
     position: fixed; top: var(--tiger-header-h); bottom: 0; right: 0;
