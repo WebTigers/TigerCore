@@ -37,6 +37,94 @@ class Tiger_Cms_Renderer
         self::$_shortcodes[strtolower($name)] = $handler;
     }
 
+    /** @var array<string,array{src:string,shortcode:string}> name => embed-line rule */
+    protected static $_embeds = [];
+
+    /**
+     * Register an EMBED LINE: a third-party `<script src="…"></script>` an author copies from another
+     * service, and the shortcode it stands for. The visual builder is a SAFE format and drops every
+     * `<script>` on save, so without a rule a pasted embed line silently disappears. With one, the builder
+     * turns the line into the shortcode — when it is pasted (in the browser, so a WAF in front of /api never
+     * sees a `<script>`) and again on save (for any client that posts the raw line).
+     *
+     * The rule is declarative so the browser and the server apply the SAME one:
+     *   - `$srcPattern` — a regular expression (no delimiters, matched case-insensitively) for the script's
+     *     `src`; anchor it (`^…$`) to the provider's own host;
+     *   - `$shortcode`  — the replacement, with `$1`…`$9` taken from the pattern's capture groups.
+     * A capture containing a quote, bracket or angle bracket is refused, so a rule can never be used to
+     * break out of the shortcode it builds.
+     *
+     *     Tiger_Cms_Renderer::registerEmbed('revslider',
+     *         '^https://embed\.sliderrevolution\.com/[ig]/((?:ek|gk)_[a-z0-9]{6,64})/embed\.js$',
+     *         '[revslider key="$1"]');
+     *
+     * @param  string $name       the rule's name (one rule per name; re-registering replaces it)
+     * @param  string $srcPattern regex body for the script src
+     * @param  string $shortcode  the shortcode template
+     * @return void
+     */
+    public static function registerEmbed($name, $srcPattern, $shortcode)
+    {
+        self::$_embeds[strtolower((string) $name)] = ['src' => (string) $srcPattern, 'shortcode' => (string) $shortcode];
+    }
+
+    /**
+     * The registered embed-line rules, for the builder to apply in the browser.
+     *
+     * @return array<int,array{name:string,src:string,shortcode:string}>
+     */
+    public static function embeds()
+    {
+        $out = [];
+        foreach (self::$_embeds as $name => $rule) { $out[] = ['name' => $name] + $rule; }
+        return $out;
+    }
+
+    /**
+     * Replace every registered embed line in `$html` with its shortcode. Handles the raw tag and the
+     * HTML-escaped one (an embed line pasted into a text block arrives as `&lt;script …&gt;`). A script that
+     * matches no rule is left exactly as it was — stripping is the caller's decision.
+     *
+     * @param  string $html
+     * @return string
+     */
+    public static function convertEmbeds($html)
+    {
+        $html = (string) $html;
+        if (!self::$_embeds || stripos($html, 'script') === false) { return $html; }
+
+        $raw = '#<script\b([^>]*)>\s*</script\s*>#i';
+        $esc = '#&lt;script\b(.*?)&gt;\s*&lt;/script\s*&gt;#is';
+        $swap = static function ($m) {
+            $out = self::embedFor(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            return $out === null ? $m[0] : $out;
+        };
+        $html = (string) preg_replace_callback($raw, $swap, $html);
+        return (string) preg_replace_callback($esc, $swap, $html);
+    }
+
+    /**
+     * The shortcode for one script tag's attribute string, or null when no rule matches.
+     *
+     * @param  string $attrs the attributes inside `<script …>`
+     * @return string|null
+     */
+    protected static function embedFor($attrs)
+    {
+        if (!preg_match('/\bsrc\s*=\s*(["\']?)([^"\'\s>]+)\1/i', (string) $attrs, $s)) { return null; }
+        foreach (self::$_embeds as $rule) {
+            $re = '~' . str_replace('~', '\~', $rule['src']) . '~i';
+            if (@preg_match($re, $s[2], $m) !== 1) { continue; }
+            foreach (array_slice($m, 1) as $cap) {
+                if (preg_match('/["\'\[\]<>]/', $cap)) { return null; }
+            }
+            return preg_replace_callback('/\$([1-9])/', static function ($d) use ($m) {
+                return $m[(int) $d[1]] ?? '';
+            }, $rule['shortcode']);
+        }
+        return null;
+    }
+
     /**
      * Render a page row to HTML: its body by format, then wrapped in its layout
      * (when layout_key is set). $context view vars are available to phtml bodies.

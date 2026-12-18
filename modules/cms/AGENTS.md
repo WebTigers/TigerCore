@@ -51,10 +51,14 @@ a CMS table; write through `Tiger_Model_Page::save()` (transactional, version sn
   admin-trusted output-verbatim escape hatch; `meta.builder` holds the lossless GrapesJS JSON;
   `meta.source`/`source_key` tag theme-forked pages. **`save()` and `saveDesign()` read-merge-write** —
   each preserves the other's meta keys; never overwrite the whole blob.
-- **WAF/base64 shim (page editor only).** `body`, `head_html`, `body_scripts` post as `body_b64`/etc.
-  (chunked UTF-8 `btoa`) so the shared ALB WAF doesn't 403 on raw `<script>`/HTML/PHP;
-  `Tiger_Service_Service` decodes `*_b64` transparently. Add a code-bearing field → apply the same.
-  (The blog editor does **not** do this.)
+- **WAF/base64 shim (page editor + builder).** `body`, `head_html`, `body_scripts` post as `body_b64`/etc.,
+  and the builder's `saveDesign`/`saveBlock` post `html_b64`/`css_b64` (chunked UTF-8 `btoa`), so the shared
+  ALB WAF doesn't 403 on raw `<script>`/HTML/PHP; `Tiger_Service_Service` decodes `*_b64` transparently.
+  Add a code-bearing field → apply the same. (The blog editor does **not** do this.)
+- **Embed lines in the builder.** A module registers a third-party `<script src>` line and the shortcode it
+  stands for — `Tiger_Cms_Renderer::registerEmbed($name, $srcRegex, '[code key="$1"]')`. The builder applies
+  the rule on paste (GrapesJS `preParser`, from `TIGER_BUILDER.embeds`) and `saveDesign`/`saveBlock` apply it
+  again before stripping scripts, so a pasted embed line becomes its shortcode instead of vanishing.
 - **Two editors.** The normal editor is **CodeMirror** (`TigerCodeEditor.syncAll()` flushes → textarea
   before post); `designAction` is a separate **GrapesJS** full-screen builder (`format=builder`, a
   SAFE format — `saveDesign` strips all `<script>`). Metadata (title/slug/status) is edited in the

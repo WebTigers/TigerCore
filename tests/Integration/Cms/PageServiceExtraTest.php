@@ -206,4 +206,35 @@ final class PageServiceExtraTest extends IntegrationTestCase
         $meta = json_decode((string) $row->meta, true) ?: [];
         $this->assertArrayNotHasKey('builder', $meta, 'the project blob is intentionally not persisted');
     }
+    #[Test]
+    public function save_design_turns_a_registered_embed_line_into_its_shortcode_instead_of_dropping_it(): void
+    {
+        $rules = new \ReflectionProperty(\Tiger_Cms_Renderer::class, '_embeds');
+        $prior = $rules->getValue();
+        \Tiger_Cms_Renderer::registerEmbed('revslider',
+            '^https://embed\\.sliderrevolution\\.com/[ig]/((?:ek|gk)_[a-z0-9]{6,64})/embed\\.js$',
+            '[revslider key="$1"]');
+        try {
+            $this->loginAs('admin');
+            $id = (new Tiger_Model_Page())->insert([
+                'type' => Tiger_Model_Page::TYPE_PAGE, 'locale' => 'en', 'title' => 'Slider',
+                'slug' => 'slider', 'page_key' => 'slider', 'body' => '', 'format' => Tiger_Model_Page::FORMAT_HTML,
+                'status' => Tiger_Model_Page::STATUS_DRAFT,
+            ]);
+            $this->escapeTxn();
+
+            // Exactly what the builder posts: base64 (the WAF shim), the raw embed line plus a foreign script.
+            $html = '<h1>Hi</h1><script src="https://embed.sliderrevolution.com/g/gk_nxsiv46krwhv2hkblnm6/embed.js" async></script>'
+                  . '<script src="https://evil.example/x.js"></script>';
+            $res = $this->call('saveDesign', ['page_id' => $id, 'html_b64' => base64_encode($html), 'css_b64' => base64_encode('')]);
+            $this->assertSame(1, (int) $res->result);
+
+            $body = (string) (new Tiger_Model_Page())->findById($id)->body;
+            $this->assertStringContainsString('[revslider key="gk_nxsiv46krwhv2hkblnm6"]', $body, 'the embed line became its shortcode');
+            $this->assertStringNotContainsString('<script', $body, 'every script is still stripped');
+            $this->assertStringNotContainsString('evil.example', $body, 'a script no rule claims is dropped, not converted');
+        } finally {
+            $rules->setValue(null, $prior);
+        }
+    }
 }

@@ -178,6 +178,9 @@ class Cms_PageController extends Tiger_Controller_Admin_Action
         $this->view->partials        = $partials;
         $this->view->userBlocks      = $userBlocks;
         $this->view->themeBlocks     = Tiger_Theme::components();
+        // Embed-line rules modules registered (Tiger_Cms_Renderer::registerEmbed): the builder turns a
+        // pasted third-party <script> line into its shortcode before it ever leaves the browser.
+        $this->view->embeds          = Tiger_Cms_Renderer::embeds();
         $this->view->canvasCss       = isset($manifest['canvasCss']) ? (array) $manifest['canvasCss'] : [];
         // A theme may ship a JS file (theme.json "builderJs") that registers its OWN editable GrapesJS
         // component types (sliders, marquees, …). Loaded before the builder seeds the canvas; cache-bust
