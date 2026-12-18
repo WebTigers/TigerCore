@@ -124,6 +124,71 @@ class Tiger_License_Pass
         return strtolower((string) preg_replace('/:\d+$/', '', $host));
     }
 
+    /**
+     * Activate a TigerPASS key on this install: shape-check it, remember it under {@see SLUG}, and prove it with
+     * ONE signed verdict from the authority. Only a reached-home, signature-verified `valid` keeps the key; a
+     * `lapsed` or an `unknown` (unreachable, unsigned, wrong signature) forgets it again — a key we could not
+     * prove never unlocks the shelf. The Module Manager's "Activate TigerPASS" and `tiger pass:activate` both
+     * run this, so the two can never disagree.
+     *
+     * The authority + public key default to this install's `tiger.pass.*` config. A caller that issued the key
+     * from a different authority (a control plane provisioning a hosted site) passes both explicitly; they are
+     * stored with the key, so every later check and install goes to the authority that issued it.
+     *
+     * @param  string $key       the TigerPASS key (a v7 UUID; case/whitespace normalized)
+     * @param  string $domain    the host the key belongs to ('' = the request's host, see Tiger_License_Checker)
+     * @param  string $authority the authority URL ('' = tiger.pass.authority)
+     * @param  string $publicKey the authority's Ed25519 public key, base64 ('' = tiger.pass.public_key)
+     * @return string the verdict state: Tiger_License_Checker::VALID, LAPSED or UNKNOWN (only VALID is kept)
+     * @throws InvalidArgumentException when the key isn't a UUID, or no authority is configured
+     */
+    public static function activate(string $key, string $domain = '', string $authority = '', string $publicKey = ''): string
+    {
+        $key = strtolower(trim($key));
+        if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $key)) {
+            throw new InvalidArgumentException('format');
+        }
+        $authority = $authority !== '' ? $authority : self::authority();
+        $publicKey = $publicKey !== '' ? $publicKey : self::config('public_key');
+        if ($authority === '') {
+            throw new InvalidArgumentException('not_configured');
+        }
+
+        $record = ['key' => $key, 'authority' => $authority, 'vendor' => self::VENDOR, 'public_key' => $publicKey];
+        if ($domain !== '') { $record['domain'] = strtolower(trim($domain)); }
+        Tiger_License_Checker::remember(self::SLUG, $record);
+        $verdict = Tiger_License_Checker::verify(self::SLUG);   // the one deliberate network check
+        if ($verdict['state'] !== Tiger_License_Checker::VALID) {
+            Tiger_License_Checker::forget(self::SLUG);
+        }
+        return (string) $verdict['state'];
+    }
+
+    /**
+     * Install (or, with $force, reinstall) a TigerPASS module under the install's activated TigerPASS key —
+     * the authority path: entitlement check, signed download, verify-before-extract, install, migrate. The key
+     * is read in-process from the stored record and handed straight to the authority; it is never returned.
+     *
+     * @param  string $slug  the module slug (the authority's product)
+     * @param  bool   $force reinstall when it is already installed
+     * @return array{slug:string,name:string,version:?string,ref:?string} the installed module summary
+     * @throws RuntimeException when no TigerPASS is activated, or the authority refuses / the artifact fails
+     */
+    public static function install(string $slug, bool $force = false): array
+    {
+        $pass = Tiger_License_Checker::get(self::SLUG);
+        if (!self::_usable($pass)) {
+            throw new RuntimeException('No TigerPASS is activated on this install.');
+        }
+        $lic = self::_shape($pass, 'pass');
+        return Tiger_Module_Installer::installFromAuthority($lic['authority'], $lic['key'], [
+            'product'    => $slug,
+            'vendor'     => $lic['vendor'],
+            'public_key' => $lic['public_key'],
+            'domain'     => (string) (($pass['domain'] ?? '') ?: self::installDomain()),
+        ], ['force' => $force]);
+    }
+
     /** A stored record that can actually drive an authority install (key + authority + pinned public key). */
     private static function _usable(?array $r): bool
     {
