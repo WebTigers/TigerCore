@@ -6,6 +6,19 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.86.0] — 2026-12-18
+
+### Added — pasted embed lines survive the page builder
+- `Tiger_Cms_Renderer::registerEmbed()`: a module registers the third-party `<script src>` line an author copies
+  from another service (Slider Revolution Anywhere, …) and the shortcode it stands for. The builder drops every
+  `<script>` because it is a safe format, so a pasted embed line used to disappear without a word; now it becomes
+  the shortcode — on paste, in the browser, and again on save for any client posting the raw line. A script no
+  rule claims is still stripped.
+
+### Changed
+- The builder's `saveDesign` and `saveBlock` post their markup through the `*_b64` shim, like the page editor,
+  so a WAF in front of `/api` doesn't refuse a design.
+
 ## [1.85.0] — 2026-12-17
 
 ### Added — a "Filter menu" box in the admin sidebar

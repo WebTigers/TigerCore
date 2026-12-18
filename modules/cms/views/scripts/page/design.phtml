@@ -111,6 +111,7 @@ if ($this->chromeBefore !== null || $this->chromeAfter !== null) {
             partials: <?= json_encode($this->partials ?: (object) [], $jf) ?>,
             userBlocks:   <?= json_encode($this->userBlocks ?: [], $jf) ?>,
             themeBlocks:  <?= json_encode($this->themeBlocks ?: [], $jf) ?>,
+            embeds:       <?= json_encode($this->embeds ?: [], $jf) ?>,
             headerHtml:   <?= json_encode($headerHtml, $jf) ?>,
             footerHtml:   <?= json_encode($footerHtml, $jf) ?>,
             partialMode:  <?= !empty($this->partialMode) ? 'true' : 'false' ?>,

@@ -412,8 +412,9 @@ class Cms_Service_Page extends Tiger_Service_Service
         $page  = $model->findById($pageId);
         if (!$page) { $this->_error('core.api.error.general'); return; }
 
-        // Strip <script> — the builder is a SAFE format (tenant-editable), never code.
-        $html = (string) ($params['html'] ?? '');
+        // Strip <script> — the builder is a SAFE format (tenant-editable), never code. A registered embed
+        // line (an SR Anywhere slider, …) becomes its shortcode first, so a pasted one isn't lost.
+        $html = Tiger_Cms_Renderer::convertEmbeds((string) ($params['html'] ?? ''));
         $html = preg_replace('#<script\b[^>]*>.*?</script>#is', '', $html);
         $html = preg_replace('#<script\b[^>]*/?>#i', '', (string) $html);
         $css  = trim((string) ($params['css'] ?? ''));
@@ -484,8 +485,9 @@ class Cms_Service_Page extends Tiger_Service_Service
         $name = (string) $form->getValue('name');
         if ($name === '') { $this->_error('cms.block.name_required'); return; }
 
-        // Strip <script> — a block is a SAFE (tenant-editable) fragment, never code.
-        $html = (string) ($params['html'] ?? '');
+        // Strip <script> — a block is a SAFE (tenant-editable) fragment, never code. Registered embed
+        // lines become their shortcodes first (see saveDesign).
+        $html = Tiger_Cms_Renderer::convertEmbeds((string) ($params['html'] ?? ''));
         $html = preg_replace('#<script\b[^>]*>.*?</script>#is', '', $html);
         $html = preg_replace('#<script\b[^>]*/?>#i', '', (string) $html);
         if (trim((string) $html) === '') { $this->_error('cms.block.empty'); return; }

@@ -20,6 +20,47 @@
     return el ? el.value : '';
   }
 
+  // UTF-8-safe base64 for the /api `*_b64` shim (Tiger_Service_Service decodes it before dispatch), so a
+  // WAF in front of /api never 403s a design over markup it mistakes for an attack. Chunked for big bodies.
+  function tbB64(s) {
+    var bytes = new TextEncoder().encode(String(s == null ? '' : s)), bin = '', chunk = 0x8000;
+    for (var i = 0; i < bytes.length; i += chunk) { bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk)); }
+    return btoa(bin);
+  }
+
+  // EMBED LINES (Tiger_Cms_Renderer::registerEmbed). The builder is a safe format and GrapesJS drops every
+  // <script> it parses, so a third-party embed line pasted in (Import HTML, a dropped block) would vanish.
+  // Each rule a module registered turns its line into the module's shortcode instead — the same rule the
+  // server applies on save. A script no rule claims is left for GrapesJS to drop, as before.
+  var tbEmbeds = (Array.isArray(cfg.embeds) ? cfg.embeds : []).map(function (r) {
+    try { return { re: new RegExp(r.src, 'i'), shortcode: String(r.shortcode || ''), name: String(r.name || '') }; }
+    catch (e) { return null; }
+  }).filter(Boolean);
+
+  function tbEmbedFor(attrs) {
+    var s = /\bsrc\s*=\s*(["']?)([^"'\s>]+)\1/i.exec(attrs || '');
+    if (!s) { return null; }
+    for (var i = 0; i < tbEmbeds.length; i++) {
+      var m = tbEmbeds[i].re.exec(s[2]);
+      if (!m) { continue; }
+      if (m.slice(1).some(function (c) { return /["'\[\]<>]/.test(c || ''); })) { return null; }
+      var code = tbEmbeds[i].shortcode.replace(/\$([1-9])/g, function (_, d) { return m[+d] || ''; });
+      var div = document.createElement('div');
+      div.setAttribute('data-tiger-embed', tbEmbeds[i].name);
+      div.textContent = code;
+      return div.outerHTML;
+    }
+    return null;
+  }
+
+  function tbConvertEmbeds(html) {
+    if (!tbEmbeds.length || typeof html !== 'string' || !/script/i.test(html)) { return html; }
+    return html.replace(/<script\b([^>]*)>\s*<\/script\s*>/gi, function (all, attrs) {
+      var out = tbEmbedFor(attrs);
+      return out === null ? all : out;
+    });
+  }
+
   var preset = window['grapesjs-preset-webpage'];
 
   var editor = grapesjs.init({
@@ -27,6 +68,7 @@
     height: '100%',
     fromElement: false,
     storageManager: false,            // Tiger owns persistence, via /api
+    parser: { optionsHtml: { preParser: tbConvertEmbeds } },   // a pasted embed line → its shortcode
     canvas: { styles: (cfg.canvasStyles || []).concat(cfg.canvasCss || []) },   // base front-end CSS (bootstrap/default/skin/FA) + theme block CSS, injected into the canvas iframe
     // Choosing/uploading an image opens the shared Tiger Media Library (TigerMediaPicker
     // over Media_Service_Media) instead of GrapesJS's default uploader — so page media is
@@ -136,8 +178,8 @@
     body.set('method', 'saveDesign');
     body.set('page_id', cfg.pageId || '');
     body.set('_csrf', tbCsrf());
-    body.set('html', tbStripChrome(outHtml));   // belt-and-suspenders (chrome already removed above)
-    body.set('css', outCss);
+    body.set('html_b64', tbB64(tbStripChrome(outHtml)));   // belt-and-suspenders (chrome already removed above)
+    body.set('css_b64', tbB64(outCss));
     body.set('project', outProject);
     // Partial mode: persist a changed preview-layout association alongside the design.
     if (pendingLayoutKey !== null) { body.set('layout_key', pendingLayoutKey); }
@@ -467,7 +509,7 @@
 
       var body = new URLSearchParams();
       body.set('module', 'cms'); body.set('service', 'page'); body.set('method', 'saveBlock');
-      body.set('name', name); body.set('html', html); body.set('css', css);
+      body.set('name', name); body.set('html_b64', tbB64(html)); body.set('css_b64', tbB64(css));
       body.set('_csrf', tbCsrf());
 
       saveBlockBtn.disabled = true;
