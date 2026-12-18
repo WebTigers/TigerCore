@@ -6,6 +6,16 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.87.0] — 2026-12-18
+
+### Added — TigerPASS from the command line
+- `Tiger_License_Pass::activate()` and `Tiger_License_Pass::install()`: activate a TigerPASS key and install a
+  TigerPASS module under it, as library calls. "Activate TigerPASS" in the Module Manager now runs `activate()`,
+  so the screen and the CLI behave the same. A caller that got the key from another authority (a hosting control
+  plane setting up a customer's site) names that authority and the site; both are kept with the key.
+- `tiger pass:activate` reads the key from STDIN (never the command line) and takes `--domain=`, `--authority=`
+  and `--public_key=`. `tiger pass:install <slug>...` installs TigerPASS modules in the order given (TIGER-584).
+
 ## [1.86.0] — 2026-12-18
 
 ### Added — pasted embed lines survive the page builder

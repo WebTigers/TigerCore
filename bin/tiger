@@ -253,6 +253,49 @@ switch ($cmd) {
         }
         break;
 
+    case 'pass:activate':
+        // Activate a TigerPASS key on this install. The KEY IS READ FROM STDIN, never argv (argv is visible
+        // in the process list). [--domain=host] pins the site the key belongs to (the CLI has no request host);
+        // [--authority=url --public_key=b64] name the authority that issued it (default: tiger.pass.*).
+        // Exit 0 only on a signed `valid`; a key that can't be proven is forgotten again (exit 1).
+        tiger_db();
+        $flags = tiger_flags($argv);
+        $key   = trim((string) stream_get_contents(STDIN));
+        try {
+            $state = Tiger_License_Pass::activate($key,
+                isset($flags['domain']) ? (string) $flags['domain'] : '',
+                isset($flags['authority']) ? (string) $flags['authority'] : '',
+                isset($flags['public_key']) ? (string) $flags['public_key'] : '');
+        } catch (Throwable $e) {
+            fwrite(STDERR, "  pass:activate failed: " . $e->getMessage() . "\n"); exit(1);
+        }
+        if ($state !== Tiger_License_Checker::VALID) {
+            fwrite(STDERR, "  pass:activate failed: the authority did not confirm the key ({$state}).\n"); exit(1);
+        }
+        echo "  \xE2\x9C\x93 TigerPASS activated.\n";
+        break;
+
+    case 'pass:install':
+        // Install TigerPASS modules under the activated TigerPASS key, in the order given (dependencies
+        // first). Usage: pass:install <slug> [<slug>...] [--force]. Stops at the first failure (exit 1).
+        tiger_db();
+        $force = in_array('--force', $argv, true);
+        $slugs = [];
+        foreach (array_slice($argv, 2) as $a) {
+            if (strpos((string) $a, '--') !== 0) { $slugs[] = (string) $a; }
+        }
+        if (!$slugs) { fwrite(STDERR, "  usage: pass:install <slug> [<slug>...] [--force]\n"); exit(1); }
+        foreach ($slugs as $slug) {
+            if (!preg_match('/^[a-z0-9][a-z0-9_-]{0,63}$/', $slug)) { fwrite(STDERR, "  pass:install: bad slug {$slug}\n"); exit(1); }
+            try {
+                $r = Tiger_License_Pass::install($slug, $force);
+                echo "  \xE2\x9C\x93 Installed {$r['slug']}" . (!empty($r['version']) ? " v{$r['version']}" : '') . "\n";
+            } catch (Throwable $e) {
+                fwrite(STDERR, "  pass:install {$slug} failed: " . $e->getMessage() . "\n"); exit(1);
+            }
+        }
+        break;
+
     case 'module:remove':
         // Remove an installer-managed module (files + assets + registry row). Usage: module:remove <slug>
         tiger_db();
@@ -504,6 +547,9 @@ switch ($cmd) {
         echo "  secrets:drop-retired [crypto|pepper|all]  Remove retired secrets after migration\n";
         echo "  user:password          Reset a user's password (console recovery when email can't\n";
         echo "                         be delivered) — [--user=<email|username>] [--password=] [--force]\n";
+        echo "  pass:activate          Activate a TigerPASS key read from STDIN — [--domain=host]\n";
+        echo "                         [--authority=url --public_key=b64] (default: tiger.pass.*)\n";
+        echo "  pass:install <slug>... Install TigerPASS modules under the activated key [--force]\n";
         echo "  make:module <name>     Scaffold a new application module (controller + /api service + acl)\n";
         echo "  update:auto <on|off|list>  Manage unattended auto-updates — `on --all` enrolls core +\n";
         echo "                         every installed module & skill ([--modules-only] skips core)\n";
