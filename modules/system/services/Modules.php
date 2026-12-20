@@ -732,31 +732,18 @@ class System_Service_Modules extends Tiger_Service_Service
         if (!$this->_validForm(new System_Form_ModulePass(), $params)) { return; }
 
         // A TigerPASS key is the license key TigerLicense mints — a lowercase v7 UUID (not a branded
-        // "TPASS-…" string). Normalize + shape-check as a UUID before any authority call.
-        $key = strtolower(trim((string) ($params['key'] ?? '')));
-        if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $key)) {
-            $this->_error('system.pass.invalid_format'); return;
-        }
-
-        $authority = self::_passAuthority();
-        if ($authority === '') { $this->_error('system.pass.not_configured'); return; }
-
+        // "TPASS-…" string). Tiger_License_Pass::activate shape-checks it before any authority call.
         try {
-            Tiger_License_Checker::remember(self::PASS_SLUG, [
-                'key'        => $key,
-                'authority'  => $authority,
-                'vendor'     => self::PASS_VENDOR,
-                'public_key' => self::_passPublicKey(),
-            ]);
-            $verdict = Tiger_License_Checker::verify(self::PASS_SLUG);   // the one deliberate network check
-            if ($verdict['state'] !== Tiger_License_Checker::VALID) {
+            $state = Tiger_License_Pass::activate((string) ($params['key'] ?? ''));
+            if ($state !== Tiger_License_Checker::VALID) {
                 // Only a reached-home, signature-verified `valid` unlocks. `lapsed` = told no; anything else
-                // (`unknown`) = we couldn't prove it — either way, forget the key and never unlock.
-                Tiger_License_Checker::forget(self::PASS_SLUG);
-                $this->_error($verdict['state'] === Tiger_License_Checker::LAPSED ? 'system.pass.lapsed' : 'system.pass.unverified');
+                // (`unknown`) = we couldn't prove it — either way the key was forgotten and nothing unlocks.
+                $this->_error($state === Tiger_License_Checker::LAPSED ? 'system.pass.lapsed' : 'system.pass.unverified');
                 return;
             }
             $this->_success(['pass' => self::_passState()], 'system.pass.activated');
+        } catch (InvalidArgumentException $e) {
+            $this->_error($e->getMessage() === 'not_configured' ? 'system.pass.not_configured' : 'system.pass.invalid_format');
         } catch (Throwable $e) {
             $this->_error(APPLICATION_ENV !== 'production' ? $e->getMessage() : 'core.api.error.general');
         }
