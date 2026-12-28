@@ -394,10 +394,11 @@ starter content done as the live-override tier: nothing is a live CMS row until 
 ## 8. What a theme module ships
 
 ```
-modules/theme-aurora/           (a `theme-<name>` module; resolved purely by path — no Bootstrap)
-  theme.json              ; the MANIFEST — key, assetBase, skins, canvasCss, pages, components
+modules/theme-aurora/           (a `theme-<key>` module; resolved purely by path — no Bootstrap)
+  theme.json              ; the MANIFEST — "key": "aurora" (bare), assetBase, skins, canvasCss, …
   layouts/scripts/        ; Tier 1 — chrome (public layout + per-page slots: title/skin/head/scripts)
-  assets/                 ; Tier 1 — fonts, images, js, vendor (served via a public/_<x> symlink)
+  assets/                 ; Tier 1 — EVERY file a browser loads: css, js, fonts, images, vendor
+                          ;          (the only folder published, at assetBase; nothing else is served)
     skins/                ; Tier 1 — CSS skins (default, aurora-dark, …)
   blocks/                 ; Tier 2 — renderers for the semantic block contract (roadmap)
   components/             ; Tier 2 — GrapesJS block partials (+ tiger:block hint)     [prototyped §8a]
@@ -405,6 +406,13 @@ modules/theme-aurora/           (a `theme-<name>` module; resolved purely by pat
   source/                 ; pristine vendor .html — extraction INPUT, need not ship   [prototyped §8a]
   configs/                ; acl.ini / routes.ini as any module — plus menus.ini (§7a: the theme's menus)
 ```
+
+**Packaging.** The installer names the module `theme-` + `key`, so the key is the bare name (`"key":
+"theme-aurora"` would install `theme-theme-aurora`). The release ZIP has `theme.json` at its root or in a
+folder directly under it; anything deeper is refused. The folder name in the ZIP doesn't matter. The full
+rules, shared with code modules, are in [MODULE_VENDORS.md](MODULE_VENDORS.md) §0. Link the theme's own files
+through `Tiger_Theme::assetBase()` (`$this->asset(Tiger_Theme::assetBase() . '/css/aurora.css')`), never
+`$this->themeAssets`, which is the base theme's base on every request except the theme's `content/` pages.
 
 The **manifest** (`theme.json`) declares: the theme `key`; the `assetBase` (its `public/_<x>`
 symlink); the `skins` it provides; the `canvasCss` to load into the GrapesJS canvas so its
