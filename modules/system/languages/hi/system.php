@@ -64,6 +64,8 @@ return [
     'system.error.theme_json_invalid'  => 'उस रेपो की theme.json अमान्य है।',
     'system.error.listing_gone'        => 'यह marketplace अब वह लिस्टिंग पेश नहीं करता।',
     'system.error.install_failed'      => 'इंस्टॉल विफल रहा — कृपया पुनः प्रयास करें।',
+    'system.error.install_failed_reason'     => 'इंस्टॉल विफल रहा: %1$s',
+    'system.error.install_failed_unexpected' => 'एक अप्रत्याशित त्रुटि के कारण इंस्टॉल विफल रहा। विवरण सिस्टम लॉग में हैं।',
     'system.error.upload_choose'       => 'अपलोड करने के लिए एक मॉड्यूल .zip चुनें।',
     'system.error.upload_too_large'    => 'वह फ़ाइल सर्वर की अनुमति से बड़ी है।',
     'system.error.upload_failed'       => 'अपलोड विफल रहा — कृपया पुनः प्रयास करें।',

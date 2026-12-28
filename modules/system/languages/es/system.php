@@ -64,6 +64,8 @@ return [
     'system.error.theme_json_invalid'  => 'El theme.json de ese repositorio no es válido.',
     'system.error.listing_gone'        => 'Este mercado ya no ofrece esa publicación.',
     'system.error.install_failed'      => 'La instalación falló: inténtalo de nuevo.',
+    'system.error.install_failed_reason'     => 'La instalación falló: %1$s',
+    'system.error.install_failed_unexpected' => 'La instalación falló por un error inesperado. Los detalles están en el registro del sistema.',
     'system.error.upload_choose'       => 'Elige un .zip de módulo para subir.',
     'system.error.upload_too_large'    => 'Ese archivo es más grande de lo que permite el servidor.',
     'system.error.upload_failed'       => 'La subida falló: inténtalo de nuevo.',

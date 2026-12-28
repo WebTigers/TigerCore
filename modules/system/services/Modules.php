@@ -1031,8 +1031,7 @@ class System_Service_Modules extends Tiger_Service_Service
             $r = Tiger_Module_Installer::installFromUrl($url, $ref !== '' ? $ref : null, ['force' => !empty($params['force'])]);
             $this->_success($r, !empty($r['updated']) ? 'system.module.updated' : 'system.module.installed', '/system/modules');
         } catch (Throwable $e) {
-            if ($e->getCode() === Tiger_Module_Installer::E_ALREADY_INSTALLED) { $this->_error('system.error.module_exists'); return; }
-            $this->_error('system.error.install_failed');
+            $this->_installFailed($e, 'url');
         }
     }
 
@@ -1069,8 +1068,7 @@ class System_Service_Modules extends Tiger_Service_Service
             $r = Tiger_Module_Installer::installFromUpload($f['tmp_name'], ['force' => !empty($params['force'])]);
             $this->_success($r, !empty($r['updated']) ? 'system.module.updated' : 'system.module.installed', '/system/modules');
         } catch (Throwable $e) {
-            if ($e->getCode() === Tiger_Module_Installer::E_ALREADY_INSTALLED) { $this->_error('system.error.module_exists'); return; }
-            $this->_error('system.error.install_failed');
+            $this->_installFailed($e, 'upload');
         }
     }
 
@@ -1173,8 +1171,50 @@ class System_Service_Modules extends Tiger_Service_Service
             );
             $this->_success($r, 'system.module.installed', '/system/modules');
         } catch (Throwable $e) {
-            $this->_error('system.error.install_failed');
+            $this->_installFailed($e, 'licensed');
         }
+    }
+
+    /**
+     * Report a failed install with the reason the installer gave, and log it.
+     *
+     * The installer and its guards (Tiger_Module_Installer, Tiger_Module_TableGuard,
+     * Tiger_Module_Pricing) refuse a package with a RuntimeException whose message is written for
+     * the person installing: no manifest at the package root, an invalid slug, a PHP requirement,
+     * an unsigned licensed package, a table-prefix problem, a folder the web server can't write.
+     * Swallowing that behind "please try again" left an admin with nothing to fix and nothing in
+     * any log. So a RuntimeException's message is shown after the translated prefix; anything
+     * else (a PHP error, which can carry internals) gets a generic line pointing at the system
+     * log. Every failure is logged with its source, class and message. An already-installed
+     * module keeps its own message.
+     *
+     * @param  Throwable $e      what the install threw
+     * @param  string    $source which install path failed (url | upload | licensed)
+     * @return void
+     */
+    protected function _installFailed(Throwable $e, string $source): void
+    {
+        if ($e->getCode() === Tiger_Module_Installer::E_ALREADY_INSTALLED) {
+            $this->_error('system.error.module_exists');
+            return;
+        }
+
+        Tiger_Log::error('module.install.failed', [
+            'source' => $source,
+            'class'  => get_class($e),
+            'error'  => $e->getMessage(),
+            'at'     => basename($e->getFile()) . ':' . $e->getLine(),
+        ]);
+
+        $reason = trim($e->getMessage());
+        if (!($e instanceof RuntimeException) || $reason === '') {
+            $this->_error('system.error.install_failed_unexpected');
+            return;
+        }
+        $format = ($this->_translate && $this->_translate->isTranslated('system.error.install_failed_reason'))
+            ? (string) $this->_translate->translate('system.error.install_failed_reason')
+            : 'Install failed: %1$s';
+        $this->_error(sprintf($format, $reason));
     }
 
     /** This install's domain (for the domain-bound license); the authority normalizes subdomains. */

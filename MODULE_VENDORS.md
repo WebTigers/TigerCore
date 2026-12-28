@@ -7,6 +7,69 @@ check. For *how* to build (forms, services, views, ACL) read [AGENTS.md](AGENTS.
 
 ---
 
+## 0. Package it the way the installer reads it (enforced)
+
+A theme is a module, and both install through the same path (Modules → Add New → Upload, a repo URL, or a
+licensed download). These rules are the installer's own (`Tiger_Module_Installer`).
+
+**The manifest sits at the ZIP's root, or in a folder directly under it.** The manifest is `module.json`
+for a code module and `theme.json` for a theme. The installer reads it from the root of the ZIP, or else from a
+folder directly under the root. Anything deeper is refused with *"Package has no valid module.json or theme.json
+at its root"*:
+
+```
+✓ acme-shop.zip           ✓ acme-shop.zip           ✗ acme-shop.zip
+  module.json               acme-shop/                acme-shop/
+  controllers/ …              module.json               tiger/
+                              controllers/ …              module.json   ← two folders down: refused
+```
+
+When the manifest is inside a top-level folder, that folder **is** the module, so files beside it at the ZIP
+root are not installed. One ZIP holds one module. Design files, source artwork and other material that
+shouldn't be installed go in a separate download.
+
+**The folder name inside the ZIP doesn't matter.** The module installs at `application/modules/<slug>`:
+
+| Package | Slug comes from | Example |
+|---|---|---|
+| code module | `module.json` `slug` | `"slug": "acmeshop"` → `modules/acmeshop` |
+| theme | `"theme-"` + `theme.json` `key` | `"key": "aurora"` → `modules/theme-aurora` |
+
+So a theme's `key` is its **bare** name. Writing `"key": "theme-aurora"` installs a module called
+`theme-theme-aurora`. The `key` is also the value `tiger.theme` holds once the theme is the default.
+
+**Only `assets/` is reachable from the web.** On activation the installer publishes the module's `assets/`
+folder, and nothing else. `layouts/`, `views/`, `content/`, `components/`, `configs/`, `AGENTS.md` and any other
+file are read by Tiger on the server and never served. Every file a browser loads (CSS, JS, fonts, images)
+must be inside `assets/`, and is linked through the published URL:
+
+| | Published at | Link it with |
+|---|---|---|
+| code module | `/_modules/<slug>/` | `$this->asset('js/acme.js', 'acmeshop')` |
+| theme | its `theme.json` `assetBase`, e.g. `/_aurora/` | `$this->asset(Tiger_Theme::assetBase() . '/css/aurora.css')` |
+
+A relative path (`$this->asset('css/aurora.css')`) is returned unchanged and breaks on any nested URL. In a
+theme, don't use `$this->themeAssets` for your own files either: it points at the base theme on every request
+except the theme's own `content/` pages ([THEMES.md](THEMES.md) §8). Paths *inside* a stylesheet resolve
+against the stylesheet, so `url('../fonts/x.woff2')` from `assets/css/` reaches `assets/fonts/`.
+
+A theme package, complete:
+
+```
+aurora.zip
+  theme-aurora/             ← any name; installs as modules/theme-aurora
+    theme.json              ← "key": "aurora", "assetBase": "/_aurora"
+    layouts/scripts/layout.phtml
+    views/scripts/_partials/public-header.phtml, public-footer.phtml
+    content/index.phtml     ← theme pages (served by Tiger, not as files)
+    components/             ← builder blocks
+    configs/menus.ini
+    assets/                 ← published at /_aurora
+      css/  js/  fonts/  img/  skins/
+```
+
+---
+
 ## 1. Brand your database tables (enforced)
 
 Every table your module creates must start with **your own branded prefix**, declared in your module's
