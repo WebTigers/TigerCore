@@ -64,6 +64,8 @@ return [
     'system.error.theme_json_invalid'  => 'O theme.json desse repositório é inválido.',
     'system.error.listing_gone'        => 'Este marketplace não oferece mais essa publicação.',
     'system.error.install_failed'      => 'A instalação falhou — tente novamente.',
+    'system.error.install_failed_reason'     => 'A instalação falhou: %1$s',
+    'system.error.install_failed_unexpected' => 'A instalação falhou por um erro inesperado. Os detalhes estão no registro do sistema.',
     'system.error.upload_choose'       => 'Escolha um .zip de módulo para enviar.',
     'system.error.upload_too_large'    => 'Esse arquivo é maior do que o servidor permite.',
     'system.error.upload_failed'       => 'O envio falhou — tente novamente.',

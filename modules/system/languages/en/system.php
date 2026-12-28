@@ -67,6 +67,8 @@ return [
     'system.error.theme_json_invalid'  => 'That repo\'s theme.json is invalid.',
     'system.error.listing_gone'        => 'That listing is no longer offered by this marketplace.',
     'system.error.install_failed'      => 'Install failed — please try again.',
+    'system.error.install_failed_reason'     => 'Install failed: %1$s',
+    'system.error.install_failed_unexpected' => 'Install failed with an unexpected error. The details are in the system log.',
     'system.error.upload_choose'       => 'Choose a module .zip to upload.',
     'system.error.upload_too_large'    => 'That file is larger than the server allows.',
     'system.error.upload_failed'       => 'Upload failed — please try again.',

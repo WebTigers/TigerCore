@@ -64,6 +64,8 @@ return [
     'system.error.theme_json_invalid'  => 'Le theme.json de ce dépôt est invalide.',
     'system.error.listing_gone'        => 'Ce marketplace ne propose plus cette annonce.',
     'system.error.install_failed'      => 'L\'installation a échoué — veuillez réessayer.',
+    'system.error.install_failed_reason'     => 'L\'installation a échoué : %1$s',
+    'system.error.install_failed_unexpected' => 'L\'installation a échoué à cause d\'une erreur inattendue. Les détails sont dans le journal système.',
     'system.error.upload_choose'       => 'Choisissez un .zip de module à envoyer.',
     'system.error.upload_too_large'    => 'Ce fichier est plus volumineux que ce que le serveur autorise.',
     'system.error.upload_failed'       => 'L\'envoi a échoué — veuillez réessayer.',

@@ -64,6 +64,8 @@ return [
     'system.error.theme_json_invalid'  => 'Die theme.json dieses Repositorys ist ungültig.',
     'system.error.listing_gone'        => 'Dieser Marketplace bietet diesen Eintrag nicht mehr an.',
     'system.error.install_failed'      => 'Installation fehlgeschlagen — bitte versuchen Sie es erneut.',
+    'system.error.install_failed_reason'     => 'Installation fehlgeschlagen: %1$s',
+    'system.error.install_failed_unexpected' => 'Installation wegen eines unerwarteten Fehlers fehlgeschlagen. Die Details stehen im Systemprotokoll.',
     'system.error.upload_choose'       => 'Wählen Sie eine Modul-.zip zum Hochladen aus.',
     'system.error.upload_too_large'    => 'Diese Datei ist größer, als der Server erlaubt.',
     'system.error.upload_failed'       => 'Upload fehlgeschlagen — bitte versuchen Sie es erneut.',
