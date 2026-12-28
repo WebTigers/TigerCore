@@ -6,6 +6,19 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.87.1] — 2026-12-28
+
+### Fixed — a failed module install says why
+- Installing a module or theme (upload, repo URL, or licensed) no longer answers every failure with "Install
+  failed — please try again." It shows the installer's reason — e.g. *Install failed: Package has no valid
+  module.json or theme.json at its root.* — and logs `module.install.failed` with the source and reason. An
+  unexpected PHP error gets a generic message pointing at the system log, so no internals reach the screen (#466).
+
+### Docs — the package layout the installer accepts
+- MODULE_VENDORS.md §0 (modules and themes alike): the manifest sits at the ZIP root or in a folder directly
+  under it; the module installs at `application/modules/<slug>`, and a theme's slug is `theme-` + its bare
+  `key`; only `assets/` is published, with the URL to link each kind of file. THEMES.md §8 points to it.
+
 ## [1.87.0] — 2026-12-18
 
 ### Added — TigerPASS from the command line
