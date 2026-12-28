@@ -22,6 +22,7 @@ use Tiger_License_Vendor;
 final class ModulesLicensedTest extends IntegrationTestCase
 {
     private string $pub = '';
+    private ?\Zend_Config $configBefore = null;
 
     use \Tiger\Tests\Support\StatelessApi;
 
@@ -31,6 +32,14 @@ final class ModulesLicensedTest extends IntegrationTestCase
         $this->useStatelessApi();
         $this->pub = Tiger_Crypto_Signature::generateKeypair()['public_key'];
         Tiger_License_Vendor::setStore($this->memoryStore());
+
+        // A refused licensed install logs module.install.failed; point Tiger_Log at the null sink so
+        // the strict suite (no unexpected output) stays quiet.
+        $this->configBefore = \Zend_Registry::isRegistered('Zend_Config') ? \Zend_Registry::get('Zend_Config') : null;
+        $arr = $this->configBefore ? $this->configBefore->toArray() : [];
+        $arr['tiger']['log']['writer'] = 'null';
+        \Zend_Registry::set('Zend_Config', new \Zend_Config($arr, true));
+        \Tiger_Log::reset();
     }
 
     protected function tearDown(): void
@@ -39,6 +48,8 @@ final class ModulesLicensedTest extends IntegrationTestCase
         \Tiger_License_Checker::_reset();
         \Tiger_License_Authority::_reset();
         $this->restoreStatelessApi();
+        if ($this->configBefore !== null) { \Zend_Registry::set('Zend_Config', $this->configBefore); }
+        \Tiger_Log::reset();
         parent::tearDown();
     }
 
