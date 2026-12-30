@@ -41,7 +41,8 @@ class Media_Service_Media extends Tiger_Service_Service
 
         $file = $this->_uploadedFile('file');
         if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
-            $this->_error('media.error.upload'); return;
+            // A file over upload_max_filesize never becomes an uploaded file, so read PHP's own error code (TIGER-586).
+            $this->_error(Tiger_Environment::uploadErrorMessage((int) ($_FILES['file']['error'] ?? 0)) ?? 'media.error.upload'); return;
         }
 
         if ($this->_wantsExpand($params)) {

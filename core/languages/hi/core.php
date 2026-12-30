@@ -22,6 +22,13 @@ return [
     'core.api.error.missing_module'  => 'कोई मॉड्यूल निर्दिष्ट नहीं किया गया।',
     'core.api.error.missing_service' => 'कोई सेवा निर्दिष्ट नहीं की गई।',
     'core.api.error.missing_action'  => 'कोई क्रिया निर्दिष्ट नहीं की गई।',
+    'core.env.too_large' => 'यह अपलोड %1$s का है, जो इस साइट की सीमा (%2$s) से ज़्यादा है।',
+    'core.env.file_too_large' => 'यह फ़ाइल इस साइट की सीमा (%1$s) से बड़ी है।',
+    'core.env.raise_hosted' => 'सीमा बढ़ाने के लिए अपने कंट्रोल पैनल के PHP कॉन्फ़िगरेशन (%1$s) में "Upload max filesize" और "Post max size" बढ़ाएँ। बदलाव लगभग 5 मिनट में लागू होते हैं।',
+    'core.env.raise_other' => 'सीमा बढ़ाने के लिए php.ini या साइट की .user.ini में upload_max_filesize और post_max_size बढ़ाएँ, या अपने होस्ट से पूछें।',
+    'core.env.unlimited' => 'कोई सीमा नहीं',
+    'core.env.no_limit' => 'कोई सीमा नहीं',
+    'core.env.seconds' => '%1$s से.',
 
     // --- फ़ॉर्म: reCAPTCHA सत्यापन ---
     'core.form.recaptcha.missing'    => 'कृपया पुष्टि करें कि आप रोबोट नहीं हैं।',

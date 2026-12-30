@@ -148,7 +148,10 @@ final class ModulesServiceExtraTest extends IntegrationTestCase
         }
 
         $this->assertSame(0, (int) $res->result);
-        $this->assertStringContainsString('system.error.upload_too_large', $this->messages($res));
+        // TIGER-586: not a bare "too large" — the site's real limit and how to raise it.
+        $limit = \Tiger_Environment::formatBytes(\Tiger_Environment::uploadLimit());
+        $this->assertStringContainsString($limit, $this->messages($res));
+        $this->assertStringContainsString('upload_max_filesize', $this->messages($res));
     }
 
     #[Test]

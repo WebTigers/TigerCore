@@ -43,7 +43,7 @@ class Profile_Service_Avatar extends Tiger_Service_Service
 
         $file = $_FILES['file'] ?? null;
         if (!$file || !is_uploaded_file((string) $file['tmp_name']) || (int) $file['error'] !== UPLOAD_ERR_OK) {
-            $this->_error('profile.avatar.error_upload'); return;
+            $this->_error(($file ? Tiger_Environment::uploadErrorMessage((int) $file['error']) : null) ?? 'profile.avatar.error_upload'); return;
         }
         $tmp  = (string) $file['tmp_name'];
         $size = (int) $file['size'];

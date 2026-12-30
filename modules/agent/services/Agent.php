@@ -83,7 +83,7 @@ class Agent_Service_Agent extends Tiger_Service_Service
         $f = $_FILES['file'] ?? null;
         if (!is_array($f) || ((int) ($f['error'] ?? UPLOAD_ERR_NO_FILE)) !== UPLOAD_ERR_OK
             || !is_uploaded_file((string) ($f['tmp_name'] ?? ''))) {
-            $this->_error('agent.file.failed');
+            $this->_error((is_array($f) ? Tiger_Environment::uploadErrorMessage((int) ($f['error'] ?? 0)) : null) ?? 'agent.file.failed');
             return;
         }
 

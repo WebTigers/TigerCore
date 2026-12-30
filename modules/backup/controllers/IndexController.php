@@ -103,6 +103,10 @@ class Backup_IndexController extends Tiger_Controller_Admin_Action
             return;
         }
 
+        // An archive over post_max_size arrives with an EMPTY body — no CSRF token either, so this goes before
+        // the token check, which would otherwise report a misleading "token expired" (TIGER-586). It only reports.
+        if ($tooLarge = Tiger_Environment::oversizedRequest()) { $response->setBody($this->_jsonBody(0, $tooLarge)); return; }
+
         // The screen's CSRF token rides in the multipart body (TIGER-528). A restore REPLACES the install's
         // data, and a cross-site page can post multipart with a file of its choosing — so no token, no restore.
         $form = new Backup_Form_Archive();
@@ -114,7 +118,10 @@ class Backup_IndexController extends Tiger_Controller_Admin_Action
 
         if (($this->getParam('confirm', '')) !== 'RESTORE') { $response->setBody($this->_jsonBody(0, 'backup.restore.confirm')); return; }
         $file = $_FILES['archive'] ?? null;
-        if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) { $response->setBody($this->_jsonBody(0, 'backup.upload.failed')); return; }
+        if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $response->setBody($this->_jsonBody(0, ($file ? Tiger_Environment::uploadErrorMessage((int) ($file['error'] ?? 0)) : null) ?? 'backup.upload.failed'));
+            return;
+        }
 
         $dir = APPLICATION_ROOT . '/var/backup';
         @is_dir($dir) || @mkdir($dir, 0775, true);

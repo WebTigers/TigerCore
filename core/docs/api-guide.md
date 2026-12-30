@@ -29,6 +29,11 @@ menus and media items there are, whether MCP and the in-app agent are on, and â€
 is installed â€” `holding_page.showing`: whether visitors see the site or the holding page right now.
 `comingsoon/settings/get` returns the holding page's own settings.
 
+`environment` holds the site's PHP limits. **Check it before an upload or a module install:**
+`environment.upload_limit` is the largest file the site accepts (often only 2 MB on stock PHP),
+`environment.low` lists any limit worth raising, and `environment.how_to_raise` says how to raise it on
+this site. A request over the limit comes back with `data.reason = "request_too_large"`.
+
 ## 2. Make a call
 
 ```

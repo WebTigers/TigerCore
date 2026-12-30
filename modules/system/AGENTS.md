@@ -41,6 +41,10 @@ turned off belongs in that list. `system` is always-on by design.
   Consent → the `config` table), `locationTest` (live IP-geolocation with the unsaved form values).
 - **`System_Service_Nav`** (admin) — `sort` (per-user admin-menu drag order → one
   `tiger.nav.<group>.<key>.sort` config row at **USER scope**; `MAX_KEYS = 60`).
+- **PHP limits card** (`System_Widget_Environment`, `system.environment`, TIGER-586) — on every install, admins only. It
+  reads `Tiger_Environment` (upload/post size, memory, time, input vars), flags low values and says how to raise them.
+  `system/overview/get` returns the same numbers as `environment`. Upload handlers report a too-large file with
+  `Tiger_Environment::uploadErrorMessage()`; the `/api` gateway reports a discarded oversized POST first.
 - **`System_Service_Dashboard`** (admin) — `saveLayout`, `saveWidgetPrefs`, `widgetBody`; persists to
   the **lazy `Tiger_Model_Option`** tier (scope=user), not config.
 - **`System_Service_Acl`** (superadmin) — `simulate` (`Tiger_Acl_Acl::explain(role,resource,priv)`),
