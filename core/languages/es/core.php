@@ -22,6 +22,13 @@ return [
     'core.api.error.missing_module'  => 'No se especificó ningún módulo.',
     'core.api.error.missing_service' => 'No se especificó ningún servicio.',
     'core.api.error.missing_action'  => 'No se especificó ninguna acción.',
+    'core.env.too_large' => 'Esa subida pesa %1$s, más de lo que acepta este sitio (%2$s).',
+    'core.env.file_too_large' => 'Ese archivo es más grande de lo que acepta este sitio (%1$s).',
+    'core.env.raise_hosted' => 'Para subir el límite, ajusta "Upload max filesize" y "Post max size" en la configuración de PHP de tu panel de control (%1$s). Los cambios se aplican en unos 5 minutos.',
+    'core.env.raise_other' => 'Para subir el límite, aumenta upload_max_filesize y post_max_size en php.ini o en el .user.ini del sitio, o consulta a tu proveedor de hosting.',
+    'core.env.unlimited' => 'sin límite',
+    'core.env.no_limit' => 'sin límite',
+    'core.env.seconds' => '%1$s s',
 
     // --- Formularios: validación de reCAPTCHA ---
     'core.form.recaptcha.missing'    => 'Confirma que no eres un robot.',

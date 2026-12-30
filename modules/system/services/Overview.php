@@ -49,6 +49,10 @@ class System_Service_Overview extends Tiger_Service_Service
                 'menus' => $this->_try(fn () => (new Tiger_Model_Menu())->countLive($scope)),
                 'media' => $this->_try(fn () => (new Tiger_Model_Media())->countByKind($scope)),
             ],
+            // The PHP limits an owner can adjust (TIGER-586) — read these before an upload or an install:
+            // `upload_limit` is the largest file the site takes, `low` names any limit worth raising, and
+            // `how_to_raise` says where on THIS site. The dashboard's "PHP limits" card shows the same values.
+            'environment' => $this->_try(fn () => Tiger_Environment::report(), null),
             'agents'  => [
                 'mcp'      => $this->_try(fn () => class_exists('Tiger_Mcp') && Tiger_Mcp::isEnabled(), false),
                 'in_app'   => $this->_try(fn () => class_exists('Tiger_Agent') && Tiger_Agent::isConnected(), false),

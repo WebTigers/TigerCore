@@ -160,6 +160,15 @@ class Tiger_Ajax_ServiceFactory
     protected function _processRequest()
     {
         try {
+            // A POST over post_max_size reaches PHP with $_POST and $_FILES EMPTY — no module/service, no CSRF
+            // token, no file. Left alone it reads as "no service was specified", which told nobody the upload
+            // was simply too big (TIGER-586). Say what happened, the site's limit, and how to raise it.
+            if ($tooLarge = Tiger_Environment::oversizedRequest()) {
+                $this->_response->data = ['upload_limit' => Tiger_Environment::uploadLimit(), 'reason' => 'request_too_large'];
+                $this->_fail($tooLarge);
+                return;
+            }
+
             $params     = $this->_resolveParams();
             $module     = $params['module'];
             $service    = $params['service'];

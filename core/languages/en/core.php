@@ -26,6 +26,13 @@ return [
     'core.api.error.missing_module'  => 'No module was specified.',
     'core.api.error.missing_service' => 'No service was specified.',
     'core.api.error.missing_action'  => 'No action was specified.',
+    'core.env.too_large' => 'That upload is %1$s, more than this site accepts (%2$s).',
+    'core.env.file_too_large' => 'That file is larger than this site accepts (%1$s).',
+    'core.env.raise_hosted' => 'To raise the limit, set "Upload max filesize" and "Post max size" in your control panel\'s PHP configuration (%1$s). Changes apply within about 5 minutes.',
+    'core.env.raise_other' => 'To raise the limit, increase upload_max_filesize and post_max_size in php.ini or the site\'s .user.ini, or ask your host.',
+    'core.env.unlimited' => 'no limit',
+    'core.env.no_limit' => 'no limit',
+    'core.env.seconds' => '%1$s s',
 
     // --- Forms: reCAPTCHA validation ---
     'core.form.recaptcha.missing'    => 'Please confirm you are not a robot.',

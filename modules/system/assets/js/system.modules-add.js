@@ -272,8 +272,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (window.TigerUpload && dropzone) {
         var showUploadTab = function(){ var b = document.getElementById('tab-upload-btn'); if (b && window.bootstrap) { bootstrap.Tab.getOrCreateInstance(b).show(); } };
+        // The site's own limit (the smaller of upload_max_filesize and post_max_size), so a zip PHP would throw
+        // away is refused here, with the server's message that names the limit and how to raise it (TIGER-586).
+        var siteLimit = parseInt(fb.getAttribute('data-upload-limit') || '0', 10) || 0;
+        var tooLarge  = fb.getAttribute('data-upload-too-large') || '';
         var up = TigerUpload.create({
-            url: '/api', field: 'archive', accept: ['.zip'], maxSize: 50 * 1048576,
+            url: '/api', field: 'archive', accept: ['.zip'], maxSize: siteLimit > 0 ? Math.min(siteLimit, 50 * 1048576) : 50 * 1048576,
             multiple: false, auto: false,
             csrf: csrf(),   // multipart: the token rides in the same FormData as the archive (TIGER-528)
             params: { module: 'system', service: 'modules', method: 'upload' }
@@ -296,7 +300,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
                 prog.classList.add('d-none'); uploadBtn.disabled = false;
             },
-            onReject: function (info) { TigerDOM.notify(fb, info.error, { type: 'alert' }); }
+            onReject: function (info) {
+                var overSite = siteLimit > 0 && info.size > siteLimit && tooLarge;
+                fb.innerHTML = ''; TigerDOM.notify(fb, overSite ? tooLarge : info.error, { type: overSite ? 'error' : 'alert' });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
         });
         dropzone.addEventListener('click', function () { fileEl.click(); });
         dropzone.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileEl.click(); } });

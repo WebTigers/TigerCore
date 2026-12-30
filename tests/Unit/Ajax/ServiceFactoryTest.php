@@ -202,4 +202,31 @@ final class ServiceFactoryTest extends UnitTestCase
         $r = $this->dispatch(['svc_module' => '', 'svc_service' => 'user', 'svc_action' => 'save']);
         $this->assertSame('core.api.error.missing_module', $this->firstMessage($r));
     }
+
+    // ---- a request PHP discarded for size (TIGER-586) --------------------------------------------------
+
+    #[Test]
+    public function a_post_over_post_max_size_is_reported_as_too_large_before_anything_else(): void
+    {
+        // Stock PHP: 2 MB file / 8 MB request. A 12 MB module zip arrives with $_POST and $_FILES EMPTY.
+        \Tiger_Environment::setIniReader(static fn (string $k) => ['upload_max_filesize' => '2M', 'post_max_size' => '8M'][$k] ?? false);
+        $saved = [$_SERVER['REQUEST_METHOD'] ?? null, $_SERVER['CONTENT_LENGTH'] ?? null, $_POST, $_FILES];
+        $_SERVER['REQUEST_METHOD'] = 'POST'; $_SERVER['CONTENT_LENGTH'] = (string) (12 * 1048576); $_POST = []; $_FILES = [];
+        try {
+            $r = (new Tiger_Ajax_ServiceFactory(new Zend_Controller_Request_Http()))->getResponse();
+        } finally {
+            [$m, $len, $_POST, $_FILES] = $saved;
+            if ($m === null) { unset($_SERVER['REQUEST_METHOD']); } else { $_SERVER['REQUEST_METHOD'] = $m; }
+            if ($len === null) { unset($_SERVER['CONTENT_LENGTH']); } else { $_SERVER['CONTENT_LENGTH'] = $len; }
+            \Tiger_Environment::setIniReader(null);
+        }
+
+        $this->assertSame(0, (int) $r->result);
+        $this->assertSame('request_too_large', $r->data['reason'] ?? null);
+        $this->assertSame(2097152, $r->data['upload_limit'] ?? null);
+        $msg = $this->firstMessage($r);
+        $this->assertStringContainsString('12 MB', $msg);
+        $this->assertStringContainsString('2 MB', $msg);
+        $this->assertStringNotContainsString('missing_module', $msg, 'not the old "no module was specified"');
+    }
 }

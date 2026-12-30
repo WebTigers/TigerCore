@@ -1057,8 +1057,8 @@ class System_Service_Modules extends Tiger_Service_Service
             $this->_error('system.error.upload_choose'); return;
         }
         if (($f['error'] ?? 1) !== UPLOAD_ERR_OK) {
-            $this->_error(($f['error'] === UPLOAD_ERR_INI_SIZE || $f['error'] === UPLOAD_ERR_FORM_SIZE)
-                ? 'system.error.upload_too_large' : 'system.error.upload_failed');
+            // Too large → the site's actual limit + how to raise it (TIGER-586), not a bare "too large".
+            $this->_error(Tiger_Environment::uploadErrorMessage((int) $f['error']) ?? 'system.error.upload_failed');
             return;
         }
         if (empty($f['tmp_name']) || !is_uploaded_file($f['tmp_name'])) { $this->_error('system.error.upload_invalid'); return; }

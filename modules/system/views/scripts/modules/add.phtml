@@ -24,7 +24,11 @@ if ($passCheckout === '') { $passCheckout = 'https://webtigers.com/checkout/tige
 </div>
 
 <?php /* The TigerPASS checkout URL this install points at — read by the JS (no inline script). */ ?>
-<div id="mod-feedback" data-pass-checkout="<?= $this->escape($passCheckout) ?>"></div>
+<?php /* The site's real upload limit + the "too large" message (with how to raise it), so a zip PHP would
+         discard is refused before it is sent (TIGER-586). 0 = no limit. */ ?>
+<div id="mod-feedback" data-pass-checkout="<?= $this->escape($passCheckout) ?>"
+     data-upload-limit="<?= (int) Tiger_Environment::uploadLimit() ?>"
+     data-upload-too-large="<?= $this->escape((string) Tiger_Environment::uploadErrorMessage(UPLOAD_ERR_INI_SIZE)) ?>"></div>
 <?php /* The module manager's CSRF token — system.modules-add.js posts it with every call (TIGER-528). */ ?>
 <div id="mod-token"><?= $this->moduleForm ? $this->moduleForm->getElement('_csrf') : '' ?></div>
 

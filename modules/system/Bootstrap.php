@@ -33,6 +33,29 @@ class System_Bootstrap extends Zend_Application_Module_Bootstrap
         }
     }
 
+    /**
+     * The core "PHP limits" dashboard card (System_Widget_Environment), on every install, admins only
+     * (TIGER-586): the upload size, memory and time limits, flagged when low, with how to raise them here.
+     */
+    protected function _initEnvironmentWidget()
+    {
+        if (method_exists($this, 'getResourceLoader') && $this->getResourceLoader()) {
+            $this->getResourceLoader()->addResourceType('widget', 'widgets', 'Widget');
+        }
+        if (class_exists('Tiger_Dashboard')) {
+            Tiger_Dashboard::registerWidget([
+                'id'       => 'system.environment',
+                'module'   => 'system',
+                'title'    => 'system.env.title',
+                'icon'     => 'fa-gauge-high',
+                'widget'   => 'System_Widget_Environment',
+                'resource' => 'System_SettingsController',   // admins: a site's own customers never see it
+                'width'    => 1,
+                'order'    => 16,
+            ]);
+        }
+    }
+
     /** Contribute the System page to the admin Settings tree (ACL-gated in the menu). */
     protected function _initAdminSettings()
     {

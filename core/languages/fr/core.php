@@ -22,6 +22,13 @@ return [
     'core.api.error.missing_module'  => 'Aucun module n’a été spécifié.',
     'core.api.error.missing_service' => 'Aucun service n’a été spécifié.',
     'core.api.error.missing_action'  => 'Aucune action n’a été spécifiée.',
+    'core.env.too_large' => 'Cet envoi fait %1$s, plus que ce que ce site accepte (%2$s).',
+    'core.env.file_too_large' => 'Ce fichier est plus volumineux que ce que ce site accepte (%1$s).',
+    'core.env.raise_hosted' => 'Pour relever la limite, réglez « Upload max filesize » et « Post max size » dans la configuration PHP de votre panneau de contrôle (%1$s). Les changements s’appliquent en 5 minutes environ.',
+    'core.env.raise_other' => 'Pour relever la limite, augmentez upload_max_filesize et post_max_size dans php.ini ou le .user.ini du site, ou contactez votre hébergeur.',
+    'core.env.unlimited' => 'aucune limite',
+    'core.env.no_limit' => 'aucune limite',
+    'core.env.seconds' => '%1$s s',
 
     // --- Formulaires : validation reCAPTCHA ---
     'core.form.recaptcha.missing'    => 'Veuillez confirmer que vous n’êtes pas un robot.',
