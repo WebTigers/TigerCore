@@ -6,6 +6,23 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.88.0] — 2026-12-30
+
+### Added — a "PHP limits" dashboard card on every site (TIGER-586)
+- The admin dashboard lists the PHP limits a site owner can adjust: largest file and request, memory, script and
+  input time, form fields, files per request. Low values are flagged, with how to raise them on this site (the
+  control panel's PHP configuration on TigerHosting, else php.ini / `.user.ini`).
+- `system/overview/get` returns the same numbers as `environment`, and `/api/guide` tells agents to check it
+  before an upload or a module install. New `@api` class `Tiger_Environment`.
+
+### Fixed — an upload that is too large says so
+- A request over `post_max_size`, which PHP discards before Tiger sees it, used to come back as "No module was
+  specified". It now names the upload's size, the site's limit and how to raise it
+  (`data.reason = request_too_large`).
+- A file over `upload_max_filesize` (modules, media, agent files, avatars, org logos, backup restore) reports
+  the site's limit and how to raise it, instead of a bare "upload failed".
+- Modules › Add refuses a zip over the site's limit before sending it, with the same message (#468).
+
 ## [1.87.1] — 2026-12-28
 
 ### Fixed — a failed module install says why
