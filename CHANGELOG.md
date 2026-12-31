@@ -6,6 +6,14 @@ All notable changes to **Tiger Core** (`webtigers/tiger-core`). Format follows
 
 ## [Unreleased]
 
+## [1.88.1] — 2026-12-31
+
+### Fixed — the article editor's Post settings save
+- The blog editor's **Post settings** drawer sat outside the editor's form, so none of its fields were sent on
+  save: status, publish date, language, categories, tags, excerpt, comments, SEO title, meta description,
+  canonical and slug. Publishing didn't stick, and each save blanked the excerpt and SEO fields. The drawer is
+  now inside the form, and a test checks that every field the editor renders submits with it.
+
 ## [1.88.0] — 2026-12-30
 
 ### Added — a "PHP limits" dashboard card on every site (TIGER-586)
