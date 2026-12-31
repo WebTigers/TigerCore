@@ -110,15 +110,16 @@ $this->i18n([
         <textarea name="body" id="ed-body-src" class="d-none"><?= $this->escape($body) ?></textarea>
         <textarea id="ed-body-code" class="d-none"></textarea>
     </div>
-</form>
 
-<!-- Post settings -->
+<!-- Post settings. The drawer sits INSIDE #ed-form on purpose: the save posts new FormData(form), and a
+     control outside the form is never sent — status, categories, excerpt and the SEO fields silently
+     didn't save, and each save blanked them (a form="" attribute on a <div> associates nothing). -->
 <div class="offcanvas offcanvas-end" tabindex="-1" id="ed-settings" aria-labelledby="ed-settings-label" style="width:380px;">
     <div class="offcanvas-header border-bottom">
         <h5 class="offcanvas-title" id="ed-settings-label"><?= $this->escape($this->t('blog.editor.settings')) ?></h5>
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="<?= $this->escape($this->t('blog.editor.close')) ?>"></button>
     </div>
-    <div class="offcanvas-body" form="ed-form">
+    <div class="offcanvas-body">
         <div class="mb-3">
             <label class="form-label" for="post-status"><?= $this->escape($this->t('blog.editor.status')) ?></label>
             <?= $el('status') ?>
@@ -186,6 +187,7 @@ $this->i18n([
         </div>
     </div>
 </div>
+</form>
 
 <?php if ($isEdit && count($versions)): ?>
 <div class="ed-canvas mt-5">
